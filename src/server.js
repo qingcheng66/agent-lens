@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { scanAll, readSessionDetail, sessionToMarkdown } from './scanner.js';
+import { syncIndex, searchIndex } from './index-db.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML_PATH = join(__dirname, '..', 'public', 'index.html');
@@ -51,6 +52,7 @@ function buildSnippet(text, query) {
 
 export async function startWebServer({ port = 0, noOpen = false } = {}) {
   let cache = await scanAll({ includeSubagents: true });
+  let indexReadyPromise = syncIndex({ sessions: cache.sessions }).catch(() => {});
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || '/', 'http://127.0.0.1');
@@ -68,55 +70,34 @@ export async function startWebServer({ port = 0, noOpen = false } = {}) {
         const refresh = url.searchParams.get('refresh') === '1';
         if (refresh) {
           cache = await scanAll({ includeSubagents: true });
+          indexReadyPromise = syncIndex({ sessions: cache.sessions }).catch(() => {});
         }
         sendJson(res, 200, cache);
         return;
       }
 
-      // Full-text search across conversation messages
+      // Fast full-text search backed by SQLite FTS5 incremental index
       if (req.method === 'GET' && pathname === '/api/search') {
-        const q = (url.searchParams.get('q') || '').trim().toLowerCase();
-        const agent = url.searchParams.get('agent') || '';
-        const project = url.searchParams.get('project') || '';
+        const q = (url.searchParams.get('q') || '').trim();
+        const agent = url.searchParams.get('agent') || null;
+        const project = url.searchParams.get('project') || null;
         if (!q || q.length < 2) {
-          sendJson(res, 200, { query: q, matches: [], scanned: 0 });
+          sendJson(res, 200, { query: q, matches: [], durationMs: 0 });
           return;
         }
-        const candidates = cache.sessions.filter((s) => {
-          if (agent && s.agent !== agent) return false;
-          if (project && s.projectName !== project) return false;
-          return true;
+        await indexReadyPromise;
+        const result = await searchIndex({
+          query: q,
+          agent,
+          project,
+          includeSubagents: true,
+          limit: 120,
         });
-
-        const matches = [];
-        const batchSize = 8;
-        for (let i = 0; i < candidates.length; i += batchSize) {
-          const batch = candidates.slice(i, i + batchSize);
-          const results = await Promise.all(
-            batch.map(async (s) => {
-              let hitCount = 0;
-              let snippet = '';
-              if ((s.title || '').toLowerCase().includes(q)) {
-                hitCount++;
-                snippet = s.title;
-              }
-              const { messages } = await readSessionDetail(s);
-              for (const m of messages) {
-                if (m.text && m.text.toLowerCase().includes(q)) {
-                  hitCount++;
-                  if (!snippet) snippet = buildSnippet(m.text, q);
-                }
-              }
-              return hitCount > 0 ? { id: s.id, hitCount, snippet } : null;
-            })
-          );
-          for (const r of results) {
-            if (r) matches.push(r);
-          }
-        }
-
-        matches.sort((a, b) => b.hitCount - a.hitCount);
-        sendJson(res, 200, { query: q, matches, scanned: candidates.length });
+        sendJson(res, 200, {
+          query: result.query,
+          matches: result.matches.map((m) => ({ id: m.id, hitCount: m.hitCount, snippet: m.snippet })),
+          durationMs: result.durationMs,
+        });
         return;
       }
 

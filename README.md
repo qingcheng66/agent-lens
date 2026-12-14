@@ -45,6 +45,27 @@ node ./bin/agent-lens.js list -q "关键词"
 node ./bin/agent-lens.js export <session-id> -o session.md
 ```
 
+## 作为跨 Agent 共享记忆 MCP Server 接入（v0.2）
+
+`Agent Lens` 内置零依赖只读 MCP Server（`agent-lens mcp`），可接入 **Claude Code、Codex、Antigravity、Cursor** 等任意支持 MCP 的客户端，让不同 Agent 之间共享历史排错与架构决策记忆：
+
+```json
+{
+  "mcpServers": {
+    "agent-lens": {
+      "command": "agent-lens",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+提供的只读工具：
+- `list_sessions`：按项目、Agent、日期范围筛选历史会话
+- `search_sessions`：基于本地 SQLite FTS5 索引毫秒级全文搜索历史对话
+- `get_session_detail`：读取指定会话的精炼对话记录
+- `build_handoff_context`：一键提炼某条会话的跨工具交接上下文（Markdown）
+
 ## 自定义扩展更多 Agent（免改代码）
 
 创建 `~/.agent-lens.json` 即可追加任意基于 JSONL 的自定义 Agent：

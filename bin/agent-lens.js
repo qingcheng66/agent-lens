@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { runStatsCommand, runListCommand, runExportCommand, runDetectCommand } from '../src/cli.js';
 import { startWebServer } from '../src/server.js';
+import { startMcpServer } from '../src/mcp.js';
+import { syncIndex, searchIndex } from '../src/index-db.js';
 
 function printHelp() {
   console.log(`
@@ -8,6 +10,10 @@ Agent Lens — 本地多 Agent AI 会话统计与查看工具（纯本地只读�
 
 用法:
   agent-lens [web] [--port <端口>] [--no-open]   启动本地 Web 统计看板（默认）
+  agent-lens mcp                                 启动本地只读 MCP Server (stdio)
+  agent-lens search <关键词> [--project <名>] [--agent <名>] [--days <天数>]
+                                                 基于本地 FTS5 索引全文检索对话正文
+  agent-lens index [--force]                     增量同步（或强制重建）本地 FTS5 索引
   agent-lens detect [--json]                     自动探测本机已安装的所有主流 Agent
   agent-lens stats [--days <天数>] [--agent <名称>] [--json]
                                                  在终端输出统计报告
@@ -37,6 +43,10 @@ function parseFlags(argv) {
       opts.port = Number(argv[++i]);
     } else if ((a === '--out' || a === '-o') && argv[i + 1]) {
       opts.out = argv[++i];
+    } else if (a === '--project' && argv[i + 1]) {
+      opts.project = argv[++i];
+    } else if (a === '--force') {
+      opts.force = true;
     } else if (a === '--json') {
       opts.json = true;
     } else if (a === '--no-open') {
@@ -56,6 +66,46 @@ async function main() {
 
   if (cmd === 'help' || cmd === '--help' || cmd === '-h') {
     printHelp();
+    return;
+  }
+  if (cmd === 'mcp') {
+    await startMcpServer();
+    return;
+  }
+  if (cmd === 'index') {
+    const res = await syncIndex({ force: Boolean(opts.force) });
+    console.log(
+      `索引同步完成 (${res.durationMs}ms)：总计 ${res.total} 条，新增/更新 ${res.indexed} 条，跳过未变更 ${res.skipped} 条，清理 ${res.removed} 条\n索引位置：${res.dbPath}`
+    );
+    return;
+  }
+  if (cmd === 'search') {
+    const q = positional.join(' ').trim();
+    if (!q) {
+      console.error('请提供检索关键词，例如: agent-lens search "错题本"');
+      process.exitCode = 2;
+      return;
+    }
+    await syncIndex();
+    const res = await searchIndex({
+      query: q,
+      project: opts.project || null,
+      agent: opts.agent || null,
+      sinceDays: opts.days || null,
+      limit: opts.limit || 20,
+    });
+    if (opts.json) {
+      console.log(JSON.stringify(res, null, 2));
+      return;
+    }
+    console.log(`\n全文检索 "${res.query}"：命中 ${res.matches.length} 条会话 (${res.durationMs}ms)\n`);
+    for (const m of res.matches) {
+      const dt = m.endedAt ? new Date(m.endedAt).toLocaleString('zh-CN', { hour12: false }) : '-';
+      console.log(`• ${m.id}  [${m.agentName} · ${m.projectName}]  ${dt}  (${m.hitCount} 处命中)`);
+      console.log(`  ${m.title}`);
+      if (m.snippet && m.snippet !== m.title) console.log(`  > ${m.snippet}`);
+    }
+    console.log('');
     return;
   }
   if (cmd === 'detect') {

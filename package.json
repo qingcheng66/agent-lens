@@ -1,6 +1,6 @@
 {
   "name": "agent-lens",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Local-only multi-agent AI session statistics, timeline, search, and Markdown archive workbench",
   "license": "MIT",
   "type": "module",
@@ -22,6 +22,7 @@
   },
   "scripts": {
     "start": "node bin/agent-lens.js web",
+    "mcp": "node bin/agent-lens.js mcp",
     "stats": "node bin/agent-lens.js stats",
     "detect": "node bin/agent-lens.js detect"
   },
