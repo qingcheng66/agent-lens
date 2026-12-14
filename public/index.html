@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Lens</title>
+  <style>
+    :root {
+      /* Warm Editorial Paper — Light Default */
+      --bg-canvas: #f7f5f0;
+      --bg-sidebar: #efece5;
+      --bg-surface: #fcfbf8;
+      --bg-surface-2: #f1eee7;
+      --bg-hover: rgba(31, 30, 27, 0.045);
+      --bg-active: rgba(198, 97, 63, 0.11);
+      --border: #e5e0d6;
+      --border-strong: #cfc8ba;
+      --text-primary: #1f1e1b;
+      --text-secondary: #5c5850;
+      --text-muted: #8c867b;
+      --accent: #c6613f;
+      --accent-hover: #af5131;
+      --accent-fg: #ffffff;
+      --accent-subtle: rgba(198, 97, 63, 0.11);
+      --emerald: #2f7a6a;
+      --amber: #b87d2b;
+      --user-card: #f2ede3;
+      --user-border: #e0d8c8;
+      --code-bg: #f3f0e8;
+      --code-header: #eae5da;
+      --code-fg: #262420;
+      --code-muted: #6e685e;
+      --code-border: #ded8ca;
+      --mark-bg: #fae39c;
+      --mark-fg: #6b440a;
+      --heat-0: #eae5dc;
+      --heat-1: #e6c6b6;
+      --heat-2: #da9f84;
+      --heat-3: #cc7956;
+      --heat-4: #b55432;
+      --shadow-sm: 0 1px 2px rgba(31, 28, 22, 0.04);
+      --shadow-pop: 0 12px 32px rgba(31, 28, 22, 0.12), 0 2px 6px rgba(31, 28, 22, 0.06);
+      --radius-sm: 6px;
+      --radius-md: 9px;
+      --radius-lg: 12px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+    }
+
+    [data-theme="dark"] {
+      /* Warm Espresso Charcoal — Dark Companion */
+      --bg-canvas: #191816;
+      --bg-sidebar: #141311;
+      --bg-surface: #21201d;
+      --bg-surface-2: #292723;
+      --bg-hover: rgba(245, 240, 230, 0.05);
+      --bg-active: rgba(210, 115, 83, 0.16);
+      --border: #302e29;
+      --border-strong: #45423b;
+      --text-primary: #ece9e2;
+      --text-secondary: #b0aa9f;
+      --text-muted: #7d786e;
+      --accent: #d27353;
+      --accent-hover: #df8466;
+      --accent-fg: #ffffff;
+      --accent-subtle: rgba(210, 115, 83, 0.16);
+      --emerald: #449684;
+      --amber: #d49b4b;
+      --user-card: #27241f;
+      --user-border: rgba(210, 115, 83, 0.30);
+      --code-bg: #151412;
+      --code-header: #1d1c19;
+      --code-fg: #e6e2d8;
+      --code-muted: #969084;
+      --code-border: #312f2a;
+      --mark-bg: rgba(212, 155, 75, 0.30);
+      --mark-fg: #fde68a;
+      --heat-0: #262420;
+      --heat-1: rgba(210, 115, 83, 0.28);
+      --heat-2: rgba(210, 115, 83, 0.52);
+      --heat-3: rgba(210, 115, 83, 0.76);
+      --heat-4: #df8466;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+      --shadow-pop: 0 14px 36px rgba(0, 0, 0, 0.5);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font: inherit; color: inherit; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .icon { width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .icon-sm { width: 13.5px; height: 13.5px; }
+
+    /* Shell */
+    .app-shell { display: grid; grid-template-columns: 216px 1fr; height: 100vh; width: 100vw; }
+    .app-shell.sidebar-collapsed { grid-template-columns: 0px 1fr; }
+    .app-shell.sidebar-collapsed .sidebar { overflow: hidden; border-right: none; }
+
+    /* Calm Minimal Sidebar */
+    .sidebar {
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; height: 100vh; user-select: none; overflow: hidden;
+    }
+    .sb-head {
+      height: 50px; padding: 0 12px 0 14px;
+      display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+    }
+    .sb-logo { display: flex; align-items: center; gap: 8px; }
+    .sb-mark {
+      width: 24px; height: 24px; border-radius: 6px; background: var(--accent); color: #fff;
+      display: grid; place-items: center;
+    }
+    .sb-title { font-size: 13.5px; font-weight: 650; letter-spacing: -0.01em; }
+    .sb-head-actions { display: flex; align-items: center; gap: 2px; }
+
+    .sb-scroll { flex: 1; overflow-y: auto; padding: 6px 10px 16px; display: flex; flex-direction: column; gap: 20px; }
+    .sb-group-head {
+      padding: 0 8px 4px; font-size: 11px; font-weight: 600; color: var(--text-muted);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .text-btn {
+      border: none; background: transparent; color: var(--accent);
+      font-size: 11.5px; cursor: pointer; font-weight: 500;
+    }
+    .text-btn:hover { text-decoration: underline; }
+    .sb-list { display: flex; flex-direction: column; gap: 1px; }
+    .sb-item {
+      border: none; background: transparent; width: 100%;
+      padding: 6px 8px; border-radius: var(--radius-sm);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      color: var(--text-secondary); font-size: 13px; cursor: pointer; text-align: left;
+      transition: background 0.12s, color 0.12s;
+    }
+    .sb-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .sb-item.active { background: var(--bg-active); color: var(--text-primary); font-weight: 600; }
+    .sb-item.active .icon { color: var(--accent); }
+    .sb-item-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+    .sb-item-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sb-num { font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .sb-item.active .sb-num { color: var(--accent); font-weight: 600; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Workspace & Clean Topbar (Zero Overflow!) */
+    .workspace { display: flex; flex-direction: column; height: 100vh; min-width: 0; overflow: hidden; }
+    .topbar {
+      height: 50px; padding: 0 18px;
+      border-bottom: 1px solid var(--border); background: var(--bg-surface);
+      display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+    }
+    .icon-btn {
+      background: transparent; border: none; border-radius: var(--radius-sm);
+      width: 28px; height: 28px; display: grid; place-items: center; cursor: pointer;
+      color: var(--text-muted); transition: background 0.12s, color 0.12s; flex-shrink: 0;
+    }
+    .icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+    .omnibox {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--bg-surface-2); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 2px 5px 2px 10px;
+      flex: 1; max-width: 420px; min-width: 180px; height: 32px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .omnibox:focus-within { border-color: var(--accent); background: var(--bg-surface); }
+    .omnibox input {
+      border: none; background: transparent; outline: none; flex: 1;
+      font-size: 12.5px; min-width: 80px;
+    }
+    .omnibox input::placeholder { color: var(--text-muted); }
+    .mode-pill {
+      border: 1px solid transparent; background: transparent;
+      padding: 2px 7px; border-radius: 5px; font-size: 11px; color: var(--text-muted); cursor: pointer;
+    }
+    .mode-pill.active { background: var(--bg-surface); border-color: var(--border); color: var(--text-primary); font-weight: 500; }
+
+    .topbar-right { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-shrink: 0; }
+    .seg-group {
+      display: inline-flex; background: var(--bg-surface-2); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 2px; height: 30px; align-items: center;
+    }
+    .seg-btn {
+      border: none; background: transparent; padding: 0 9px; height: 24px; border-radius: 6px;
+      font-size: 12px; color: var(--text-secondary); cursor: pointer; white-space: nowrap;
+    }
+    .seg-btn:hover { color: var(--text-primary); }
+    .seg-btn.active { background: var(--bg-surface); color: var(--text-primary); font-weight: 600; box-shadow: var(--shadow-sm); }
+
+    .btn {
+      background: var(--bg-surface); border: 1px solid var(--border);
+      color: var(--text-primary); border-radius: var(--radius-md);
+      height: 30px; padding: 0 11px; font-size: 12px; font-weight: 500;
+      display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+      text-decoration: none; white-space: nowrap; transition: all 0.12s;
+    }
+    .btn:hover { background: var(--bg-surface-2); border-color: var(--border-strong); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+    .btn.primary:hover { background: var(--accent-hover); }
+    .btn.has-badge { border-color: var(--accent); color: var(--accent); background: var(--accent-subtle); }
+    .btn:disabled { opacity: 0.38; cursor: not-allowed; }
+    .badge-dot {
+      background: var(--accent); color: #fff; font-size: 10.5px; font-weight: 700;
+      padding: 0 5px; border-radius: 99px; line-height: 16px;
+    }
+
+    /* Popover Panel (Progressive Disclosure for Advanced Filters & Turn Directory) */
+    .pop-anchor { position: relative; }
+    .popover {
+      display: none; position: absolute; right: 0; top: calc(100% + 6px); z-index: 120;
+      width: 300px; background: var(--bg-surface); border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); padding: 14px;
+      flex-direction: column; gap: 12px;
+    }
+    .popover.open { display: flex; }
+    .pop-field { display: flex; flex-direction: column; gap: 4px; }
+    .pop-label { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+    .pop-select, .pop-date {
+      width: 100%; height: 30px; padding: 0 8px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border); background: var(--bg-surface-2); font-size: 12px; outline: none;
+    }
+    .pop-select:focus, .pop-date:focus { border-color: var(--accent); }
+    .pop-date-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
+    .pop-check-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; cursor: pointer;
+    }
+
+    /* Active Filter Strip */
+    .filter-strip {
+      display: none; align-items: center; gap: 6px; flex-wrap: wrap;
+      padding: 6px 18px; background: var(--bg-canvas); border-bottom: 1px solid var(--border);
+      font-size: 11.5px; flex-shrink: 0;
+    }
+    .filter-strip.show { display: flex; }
+    .f-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: var(--bg-surface); border: 1px solid var(--border-strong);
+      padding: 1px 8px; border-radius: 99px;
+    }
+    .f-chip button { border: none; background: transparent; cursor: pointer; color: var(--text-muted); font-size: 13px; }
+
+    /* Views */
+    .stage { flex: 1; min-height: 0; overflow: hidden; }
+    .view-pane { display: none; height: 100%; overflow-y: auto; }
+    .view-pane.active { display: block; }
+    .view-pane.no-scroll.active { display: flex; flex-direction: column; overflow: hidden; }
+
+    /* ==================== VIEW 1: CLEAN OVERVIEW ==================== */
+    .overview-wrap { max-width: 1080px; margin: 0 auto; padding: 22px 24px 48px; display: flex; flex-direction: column; gap: 16px; }
+
+    .metric-strip {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); overflow: hidden;
+    }
+    @media (max-width: 820px) { .metric-strip { grid-template-columns: repeat(2, 1fr); } }
+    .metric-cell { padding: 15px 18px; border-right: 1px solid var(--border); }
+    .metric-cell:last-child { border-right: none; }
+    .metric-label { font-size: 11.5px; color: var(--text-muted); margin-bottom: 3px; }
+    .metric-val { font-size: 24px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .metric-sub { font-size: 11.5px; color: var(--text-secondary); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .panel {
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 16px 18px;
+    }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 8px; }
+    .panel-title { font-size: 13px; font-weight: 600; }
+    .panel-hint { font-size: 11.5px; color: var(--text-muted); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 880px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    /* Unified Activity Chart Tabs */
+    .heatmap-wrap { overflow-x: auto; padding: 4px 0; }
+    .heatmap-grid {
+      display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 13px);
+      grid-auto-columns: 13px; gap: 3px; width: max-content;
+    }
+    .heat-cell { width: 13px; height: 13px; border-radius: 3px; background: var(--heat-0); cursor: pointer; }
+    .heat-cell:hover { outline: 1.5px solid var(--text-primary); }
+    .heat-cell.l1 { background: var(--heat-1); }
+    .heat-cell.l2 { background: var(--heat-2); }
+    .heat-cell.l3 { background: var(--heat-3); }
+    .heat-cell.l4 { background: var(--heat-4); }
+    .heat-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-size: 11px; color: var(--text-muted); }
+
+    .vbars { display: flex; align-items: flex-end; gap: 5px; height: 128px; padding-top: 14px; }
+    .vcol { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative; min-width: 6px; cursor: pointer; }
+    .vbar { width: 100%; max-width: 20px; border-radius: 3px 3px 1px 1px; background: var(--accent); opacity: 0.85; min-height: 2px; }
+    .vcol:hover .vbar { opacity: 1; }
+    .vtip {
+      display: none; position: absolute; bottom: 100%; margin-bottom: 5px;
+      background: var(--text-primary); color: var(--bg-surface);
+      padding: 3px 7px; border-radius: 5px; font-size: 11px; white-space: nowrap; z-index: 20; pointer-events: none;
+    }
+    .vcol:hover .vtip { display: block; }
+    .vaxis { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: var(--text-muted); }
+
+    .data-row {
+      display: grid; grid-template-columns: minmax(105px, 1.1fr) 1.8fr auto;
+      align-items: center; gap: 12px; padding: 6px 8px; margin: 0 -8px;
+      border-radius: var(--radius-sm); cursor: pointer;
+    }
+    .data-row:hover { background: var(--bg-hover); }
+    .data-name { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 500; min-width: 0; }
+    .data-name span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .data-track { height: 6px; background: var(--bg-surface-2); border-radius: 99px; overflow: hidden; }
+    .data-fill { height: 100%; border-radius: 99px; }
+    .data-nums { font-size: 11.5px; color: var(--text-secondary); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+    /* Compact Collapsible Source Footer */
+    .probe-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 11px 16px; background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); font-size: 12px; color: var(--text-secondary);
+    }
+    .probe-drawer {
+      display: none; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 7px;
+      margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+    }
+    .probe-drawer.open { display: grid; }
+    .probe-item {
+      padding: 6px 9px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; font-size: 11.5px;
+    }
+    .probe-item.missing { opacity: 0.42; border-style: dashed; }
+
+    /* ==================== VIEW 2: CLEAN TIMELINE ==================== */
+    .timeline-wrap { max-width: 880px; margin: 0 auto; padding: 22px 24px 48px; }
+    .tl-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    .tl-group { margin-bottom: 24px; }
+    .tl-date-head {
+      display: flex; align-items: baseline; justify-content: space-between;
+      padding-bottom: 7px; margin-bottom: 8px; border-bottom: 1px solid var(--border);
+    }
+    .tl-date-title { font-size: 13.5px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+    .tl-date-meta { font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .tl-list { display: flex; flex-direction: column; gap: 6px; }
+    .tl-card {
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 10px 14px; cursor: pointer;
+      display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 12px;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .tl-card:hover { border-color: var(--accent); background: var(--bg-surface-2); }
+    .tl-hm { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); }
+    .tl-info { min-width: 0; }
+    .tl-title { font-size: 13.5px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tl-sub { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-secondary); margin-top: 2px; }
+    .tl-count { font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .tl-subday { font-size: 11.5px; font-weight: 600; color: var(--text-muted); margin: 8px 0 2px; }
+
+    /* ==================== VIEW 3: SESSIONS WORKBENCH ==================== */
+    .workbench { display: grid; grid-template-columns: 340px 1fr; height: 100%; overflow: hidden; }
+    @media (max-width: 920px) { .workbench { grid-template-columns: 1fr; } }
+
+    .master-col {
+      border-right: 1px solid var(--border); background: var(--bg-surface);
+      display: flex; flex-direction: column; height: 100%; min-width: 0; overflow: hidden;
+    }
+    .master-bar {
+      height: 38px; padding: 0 12px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; font-size: 12px;
+      color: var(--text-secondary); flex-shrink: 0;
+    }
+    .master-list { flex: 1; overflow-y: auto; }
+    .s-row {
+      display: flex; align-items: flex-start; gap: 9px;
+      padding: 10px 12px; border-bottom: 1px solid var(--border);
+      cursor: pointer; position: relative;
+    }
+    .s-row:hover { background: var(--bg-hover); }
+    .s-row.selected { background: var(--bg-active); }
+    .s-row.selected::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+    .s-row input[type="checkbox"] { margin-top: 3px; accent-color: var(--accent); cursor: pointer; }
+    .s-body { min-width: 0; flex: 1; }
+    .s-title {
+      font-size: 13px; font-weight: 550; line-height: 1.38;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .s-meta {
+      display: flex; align-items: center; gap: 6px; margin-top: 4px;
+      font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums;
+    }
+    .s-hit {
+      margin-top: 5px; padding: 3px 7px; border-radius: 5px; background: var(--bg-surface-2);
+      border-left: 2px solid var(--amber); font-size: 11.5px; color: var(--text-secondary);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .master-pager {
+      height: 36px; padding: 0 12px; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11.5px; color: var(--text-muted); flex-shrink: 0;
+    }
+
+    /* Consolidated 2-Line Reader Header */
+    .detail-col { display: flex; flex-direction: column; height: 100%; min-width: 0; overflow: hidden; background: var(--bg-canvas); }
+    .reader-bar {
+      padding: 12px 22px; background: var(--bg-surface); border-bottom: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
+    }
+    .rb-row1 { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .rb-title { font-size: 15px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rb-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .rb-row2 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text-muted); }
+    .rb-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-width: 0; }
+    .rb-tools { display: flex; align-items: center; gap: 6px; }
+    .mini-search {
+      height: 26px; padding: 0 8px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border); background: var(--bg-surface-2); font-size: 12px; outline: none; width: 155px;
+    }
+    .mini-search:focus { border-color: var(--accent); background: var(--bg-surface); }
+
+    .outline-pop {
+      width: 340px; max-height: 360px; overflow-y: auto; padding: 6px; gap: 2px;
+    }
+    .outline-item {
+      border: none; background: transparent; width: 100%; text-align: left;
+      padding: 6px 8px; border-radius: var(--radius-sm); font-size: 12px; cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary);
+    }
+    .outline-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+    /* Clean Dialogue Stream */
+    .dialogue-scroll { flex: 1; overflow-y: auto; padding: 20px 26px 56px; }
+    .dialogue-inner { max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .turn-user { background: var(--user-card); border: 1px solid var(--user-border); border-radius: var(--radius-lg); padding: 12px 16px; }
+    .turn-asst { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 18px; }
+    .turn-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 11px; color: var(--text-muted); }
+    .role-tag { font-weight: 650; color: var(--text-secondary); }
+    .turn-user .role-tag { color: var(--accent); }
+    .copy-mini { border: none; background: transparent; color: var(--text-muted); font-size: 11px; cursor: pointer; }
+    .copy-mini:hover { color: var(--text-primary); }
+
+    .turn-body { font-size: 13.5px; line-height: 1.65; word-break: break-word; overflow-x: auto; }
+    .turn-body.collapsed { max-height: 240px; overflow: hidden; position: relative; }
+    .turn-body.collapsed::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 60px;
+      background: linear-gradient(transparent, var(--bg-surface)); pointer-events: none;
+    }
+    .turn-user .turn-body.collapsed::after { background: linear-gradient(transparent, var(--user-card)); }
+    .expand-btn {
+      margin-top: 8px; width: 100%; border: 1px dashed var(--border-strong);
+      background: transparent; color: var(--accent); padding: 4px; border-radius: var(--radius-sm);
+      font-size: 12px; cursor: pointer;
+    }
+
+    /* Markdown */
+    .md p { margin: 0 0 8px; } .md p:last-child { margin-bottom: 0; }
+    .md h1, .md h2, .md h3, .md h4 { margin: 12px 0 5px; font-weight: 650; line-height: 1.3; }
+    .md h1:first-child, .md h2:first-child, .md h3:first-child { margin-top: 0; }
+    .md h1 { font-size: 16px; } .md h2 { font-size: 14.5px; } .md h3 { font-size: 13.5px; }
+    .md ul, .md ol { margin: 5px 0 9px 20px; } .md li { margin-bottom: 3px; }
+    .md hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
+    .md blockquote { border-left: 2.5px solid var(--accent); padding: 3px 10px; margin: 6px 0; color: var(--text-secondary); background: var(--bg-surface-2); }
+    .md code { font-family: var(--font-mono); font-size: 12px; background: var(--bg-surface-2); border: 1px solid var(--border); padding: 1px 4px; border-radius: 4px; }
+    .md table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12.5px; }
+    .md th, .md td { border: 1px solid var(--border); padding: 5px 9px; text-align: left; }
+    .md th { background: var(--bg-surface-2); font-weight: 600; }
+
+    .code-box { margin: 8px 0; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--code-border); background: var(--code-bg); }
+    .code-top {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 4px 10px; background: var(--code-header); color: var(--code-muted);
+      font-family: var(--font-mono); font-size: 11px; border-bottom: 1px solid var(--code-border);
+    }
+    .code-top button { border: 1px solid var(--border-strong); background: var(--bg-surface); color: var(--text-secondary); border-radius: 4px; padding: 1px 7px; font-size: 11px; cursor: pointer; }
+    .code-box pre { margin: 0; padding: 10px 12px; overflow-x: auto; color: var(--code-fg); font-family: var(--font-mono); font-size: 12px; line-height: 1.55; }
+    .code-box pre code { background: none; border: none; padding: 0; color: inherit; }
+
+    mark { background: var(--mark-bg); color: var(--mark-fg); padding: 0 2px; border-radius: 3px; }
+    .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 48px 20px; color: var(--text-muted); gap: 6px; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 300;
+      background: var(--text-primary); color: var(--bg-surface);
+      padding: 7px 14px; border-radius: var(--radius-md); font-size: 12.5px; font-weight: 550;
+      box-shadow: var(--shadow-pop); opacity: 0; transform: translateY(8px); transition: all 0.18s; pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <svg style="display:none">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="var(--bg-surface)"/><circle cx="15" cy="12" r="2" fill="var(--bg-surface)"/><circle cx="10" cy="18" r="2" fill="var(--bg-surface)"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+    <symbol id="i-lens" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
+  </svg>
+
+  <div class="app-shell" id="appShell">
+    <!-- Minimal Sidebar -->
+    <aside class="sidebar">
+      <div class="sb-head">
+        <div class="sb-logo">
+          <div class="sb-mark"><svg class="icon" style="color:#fff"><use href="#i-lens"/></svg></div>
+          <span class="sb-title">Agent Lens</span>
+        </div>
+        <div class="sb-head-actions">
+          <button class="icon-btn" id="themeBtn" title="切换明暗主题">
+            <svg class="icon icon-sm" id="themeIcon"><use href="#i-moon"/></svg>
+          </button>
+          <button class="icon-btn" id="refreshBtn" title="重新扫描本地会话">
+            <svg class="icon icon-sm"><use href="#i-refresh"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="sb-scroll">
+        <nav class="sb-list">
+          <button class="sb-item active" data-view="overview">
+            <span class="sb-item-left"><svg class="icon"><use href="#i-grid"/></svg><span>统计总览</span></span>
+          </button>
+          <button class="sb-item" data-view="timeline">
+            <span class="sb-item-left"><svg class="icon"><use href="#i-clock"/></svg><span>时间轴</span></span>
+          </button>
+          <button class="sb-item" data-view="explorer">
+            <span class="sb-item-left"><svg class="icon"><use href="#i-inbox"/></svg><span>会话查阅</span></span>
+            <span class="sb-num" id="navSessionCount">0</span>
+          </button>
+        </nav>
+
+        <div>
+          <div class="sb-group-head">
+            <span>工具</span>
+            <button class="text-btn" id="clearAgentsBtn" style="display:none">重置</button>
+          </div>
+          <div class="sb-list" id="sbAgentList"></div>
+        </div>
+
+        <div>
+          <div class="sb-group-head">
+            <span>项目</span>
+            <button class="text-btn" id="clearProjBtn" style="display:none">全部</button>
+          </div>
+          <div class="sb-list" id="sbProjectList"></div>
+          <button class="text-btn" id="toggleMoreProjBtn" style="padding:5px 8px;display:none"></button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Clean Non-Overflowing Topbar: Only 3 control groups! -->
+      <header class="topbar">
+        <button class="icon-btn" id="toggleSidebarBtn" title="收起/展开侧栏">
+          <svg class="icon"><use href="#i-sidebar"/></svg>
+        </button>
+
+        <div class="omnibox">
+          <svg class="icon icon-sm" style="color:var(--text-muted)"><use href="#i-search"/></svg>
+          <input id="searchInput" type="search" placeholder="搜索会话标题、项目（按 / 聚焦）..." />
+          <button class="mode-pill active" data-smode="meta">标题</button>
+          <button class="mode-pill" data-smode="fulltext" title="按回车深度搜索对话正文">全文</button>
+        </div>
+
+        <div class="topbar-right">
+          <div class="seg-group">
+            <button class="seg-btn active" data-preset="all">全部</button>
+            <button class="seg-btn" data-preset="1">今日</button>
+            <button class="seg-btn" data-preset="7">7天</button>
+            <button class="seg-btn" data-preset="30">30天</button>
+          </div>
+
+          <!-- Progressive Disclosure: Advanced Filters & Sort Popover -->
+          <div class="pop-anchor" id="filterPopAnchor">
+            <button class="btn" id="filterPopBtn">
+              <svg class="icon icon-sm"><use href="#i-sliders"/></svg>
+              <span>筛选与排序</span>
+              <span class="badge-dot" id="advBadge" style="display:none">0</span>
+            </button>
+            <div class="popover" id="filterPopover">
+              <div class="pop-field">
+                <span class="pop-label">排序方式</span>
+                <select class="pop-select" id="sortSelect">
+                  <option value="latest">最近活动优先</option>
+                  <option value="messages">消息数量最多</option>
+                  <option value="tokens">Token 用量最多</option>
+                  <option value="oldest">最早创建优先</option>
+                </select>
+              </div>
+              <div class="pop-field">
+                <span class="pop-label">自定义日期范围</span>
+                <div class="pop-date-row">
+                  <input class="pop-date" id="startDate" type="date" />
+                  <span style="color:var(--text-muted)">~</span>
+                  <input class="pop-date" id="endDate" type="date" />
+                </div>
+              </div>
+              <div class="pop-field">
+                <span class="pop-label">模型筛选</span>
+                <select class="pop-select" id="modelSelect"><option value="">全部模型</option></select>
+              </div>
+              <div class="pop-field">
+                <span class="pop-label">最少消息数</span>
+                <select class="pop-select" id="minMsgSelect">
+                  <option value="0">不限条数</option>
+                  <option value="6">≥ 6 条消息</option>
+                  <option value="20">≥ 20 条消息</option>
+                  <option value="50">≥ 50 条消息</option>
+                </select>
+              </div>
+              <label class="pop-check-row">
+                <span id="subagentText">包含后台子任务</span>
+                <input type="checkbox" id="showSubagentsBox" style="accent-color:var(--accent)" />
+              </label>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="filter-strip" id="filterStrip"></div>
+
+      <main class="stage">
+        <!-- View 1: Overview (Calm & Consolidated) -->
+        <section class="view-pane active" id="view-overview">
+          <div class="overview-wrap">
+            <div class="metric-strip" id="kpiStrip"></div>
+
+            <!-- Single Tabbed Activity Card (replaces 3 competing charts) -->
+            <div class="panel">
+              <div class="panel-head">
+                <span class="panel-title">活跃趋势</span>
+                <div class="seg-group">
+                  <button class="seg-btn active" data-chart-tab="heatmap">热力矩阵</button>
+                  <button class="seg-btn" data-chart-tab="daily">近 30 日</button>
+                  <button class="seg-btn" data-chart-tab="hourly">24 小时节律</button>
+                </div>
+              </div>
+
+              <div id="chart-heatmap">
+                <div class="heatmap-wrap"><div class="heatmap-grid" id="heatmapGrid"></div></div>
+                <div class="heat-foot">
+                  <span id="heatmapRange" class="mono"></span>
+                  <div style="display:inline-flex;align-items:center;gap:3px">
+                    <span>少</span>
+                    <span class="heat-cell" style="cursor:default"></span>
+                    <span class="heat-cell l1" style="cursor:default"></span>
+                    <span class="heat-cell l2" style="cursor:default"></span>
+                    <span class="heat-cell l3" style="cursor:default"></span>
+                    <span class="heat-cell l4" style="cursor:default"></span>
+                    <span>多</span>
+                  </div>
+                </div>
+              </div>
+
+              <div id="chart-daily" style="display:none">
+                <div class="vbars" id="dailyBars"></div>
+                <div class="vaxis" id="dailyAxis"></div>
+              </div>
+
+              <div id="chart-hourly" style="display:none">
+                <div class="vbars" id="hourBars"></div>
+                <div class="vaxis"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="panel">
+                <div class="panel-head">
+                  <span class="panel-title">工具分布</span>
+                  <span class="panel-hint">点击工具筛选</span>
+                </div>
+                <div id="agentRows"></div>
+              </div>
+              <div class="panel">
+                <div class="panel-head">
+                  <span class="panel-title">活跃项目 Top 8</span>
+                  <span class="panel-hint">点击项目筛选</span>
+                </div>
+                <div id="projectRows"></div>
+              </div>
+            </div>
+
+            <!-- Collapsed Single-Line Source Summary -->
+            <div class="panel" style="padding:12px 18px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--text-secondary)">
+                <span id="probeSummary">正在探测本地数据源...</span>
+                <button class="text-btn" id="toggleProbeBtn">查看全部 17 个探测详情</button>
+              </div>
+              <div class="probe-drawer" id="probeGrid"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 2: Clean Timeline -->
+        <section class="view-pane" id="view-timeline">
+          <div class="timeline-wrap">
+            <div class="tl-top">
+              <div class="seg-group">
+                <button class="seg-btn active" data-tl-mode="by-day">按日期</button>
+                <button class="seg-btn" data-tl-mode="by-project">按项目</button>
+              </div>
+              <span class="panel-hint" id="tlSummaryText"></span>
+            </div>
+            <div id="timelineBody"></div>
+          </div>
+        </section>
+
+        <!-- View 3: Clean Split-Pane Session Reader -->
+        <section class="view-pane no-scroll" id="view-explorer">
+          <div class="workbench">
+            <div class="master-col">
+              <div class="master-bar">
+                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">
+                  <input type="checkbox" id="selectPageBox" style="accent-color:var(--accent)" />
+                  <span id="masterCountText" class="tabular">0 条会话</span>
+                </label>
+                <div style="display:flex;gap:5px">
+                  <button class="btn primary" id="batchExportBtn" style="display:none;height:24px;padding:0 8px;font-size:11.5px">导出已选</button>
+                  <button class="btn" id="clearCheckBtn" style="display:none;height:24px;padding:0 8px;font-size:11.5px">取消</button>
+                </div>
+              </div>
+              <div class="master-list" id="masterList"></div>
+              <div class="master-pager">
+                <button class="btn" id="prevPageBtn" style="height:24px;padding:0 8px">上一页</button>
+                <span id="pageText" class="mono">1 / 1</span>
+                <button class="btn" id="nextPageBtn" style="height:24px;padding:0 8px">下一页</button>
+              </div>
+            </div>
+
+            <div class="detail-col" id="detailCol">
+              <div class="empty-state" style="margin:auto">
+                <div style="font-size:13.5px;color:var(--text-secondary);font-weight:500">选择左侧任意会话开始阅读</div>
+                <div style="font-size:12px">支持 ↑ / ↓ 键快速切换 · 目录跳轮 · Markdown 归档导出</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const PAGE_SIZE = 30;
+    const WARM_AGENT_PALETTE = {
+      'claude-code': '#c6613f',
+      'opencode': '#2f7a6a',
+      'antigravity': '#3d6b8e',
+      'codex': '#5f7d4e',
+      'copilot': '#b87d2b',
+      'vscode-copilot': '#48788a',
+      'cursor': '#3b7a75',
+      'gemini-cli': '#4b6e91',
+      'trae': '#558263',
+      'cline': '#c47447',
+      'roo-code': '#a85d48',
+      'claude-desktop': '#cf7655',
+      'qwen-code': '#5a7382',
+      'kimi-code': '#3c8073',
+      'qoder': '#876a52',
+      'openclaw': '#b55645',
+      'workbuddy': '#4e7a8c',
+    };
+    const agentColor = (id, fallback) => WARM_AGENT_PALETTE[id] || fallback || '#7c7468';
+
+    const state = {
+      raw: null,
+      view: 'overview',
+      chartTab: 'heatmap',
+      showAllProjects: false,
+      selectedAgents: new Set(),
+      project: '',
+      model: '',
+      minMessages: 0,
+      sort: 'latest',
+      preset: 'all',
+      startDate: '',
+      endDate: '',
+      searchMode: 'meta',
+      query: '',
+      showSubagents: false,
+      timelineMode: 'by-day',
+      fulltextMap: null,
+      searchingFulltext: false,
+      page: 1,
+      checkedIds: new Set(),
+      activeSessionId: null,
+      activeDetail: null,
+      readerQuery: '',
+      readerRole: 'all',
+      collapseLong: true,
+    };
+
+    const fmtNum = (n) => !n ? '0' : n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    const dateKey = (ms) => {
+      if (!ms) return '';
+      const d = new Date(ms);
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    };
+    const fmtShortTime = (ms) => {
+      if (!ms) return '-';
+      const d = new Date(ms);
+      return `${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    };
+    const fmtFullTime = (ms) => {
+      if (!ms) return '-';
+      const d = new Date(ms);
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    };
+    // Only return duration if continuous (< 12 hours), avoiding misleading multi-day wall-clock spans like 2106.6h
+    const fmtCleanDuration = (s, e) => {
+      if (!s || !e || e <= s) return '';
+      const mins = Math.round((e - s) / 60000);
+      if (mins > 720) return '';
+      if (mins < 1) return '<1分钟';
+      if (mins < 60) return `${mins}分钟`;
+      return `${(mins / 60).toFixed(1)}小时`;
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    async function copyText(text, label = '已复制') {
+      try { await navigator.clipboard.writeText(text); showToast(label); } catch { showToast('复制失败'); }
+    }
+
+    function highlightHtml(escapedText, q) {
+      if (!q) return escapedText;
+      const safe = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return escapedText.replace(new RegExp(`(${safe})`, 'gi'), '<mark>$1</mark>');
+    }
+
+    function renderMarkdown(rawText, highlightQuery = '') {
+      const text = String(rawText || '');
+      const blocks = [];
+      const codeRe = /```([a-zA-Z0-9_+-]*)\n([\s\S]*?)```/g;
+      let lastIdx = 0, m;
+      while ((m = codeRe.exec(text)) !== null) {
+        if (m.index > lastIdx) blocks.push({ type: 'text', content: text.slice(lastIdx, m.index) });
+        blocks.push({ type: 'code', lang: m[1] || 'code', content: m[2] });
+        lastIdx = codeRe.lastIndex;
+      }
+      if (lastIdx < text.length) blocks.push({ type: 'text', content: text.slice(lastIdx) });
+
+      const inlineFmt = (str) => {
+        let h = esc(str);
+        h = h.replace(/`([^`]+)`/g, '<code>$1</code>');
+        h = h.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        return highlightHtml(h, highlightQuery);
+      };
+
+      return blocks.map((b) => {
+        if (b.type === 'code') {
+          const enc = encodeURIComponent(b.content);
+          return `<div class="code-box"><div class="code-top"><span>${esc(b.lang)}</span><button data-copy-code="${enc}">复制</button></div><pre><code>${highlightHtml(esc(b.content), highlightQuery)}</code></pre></div>`;
+        }
+        const lines = b.content.split(/\r?\n/);
+        const html = [];
+        let inUl = false, tableRows = [];
+        const flushList = () => { if (inUl) { html.push('</ul>'); inUl = false; } };
+        const flushTable = () => {
+          if (!tableRows.length) return;
+          const bodyRows = tableRows.filter((r) => !/^[\s|:-]+$/.test(r));
+          if (bodyRows.length) {
+            html.push('<table>');
+            bodyRows.forEach((row, idx) => {
+              const cells = row.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+              const tag = idx === 0 ? 'th' : 'td';
+              html.push('<tr>' + cells.map((c) => `<${tag}>${inlineFmt(c)}</${tag}>`).join('') + '</tr>');
+            });
+            html.push('</table>');
+          }
+          tableRows = [];
+        };
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (trimmed.startsWith('|') && trimmed.endsWith('|') && trimmed.includes('|')) {
+            flushList(); tableRows.push(trimmed); continue;
+          } else { flushTable(); }
+          if (!trimmed) { flushList(); continue; }
+          if (/^---+$/.test(trimmed)) { flushList(); html.push('<hr/>'); continue; }
+          const hMatch = trimmed.match(/^(#{1,4})\s+(.*)$/);
+          if (hMatch) {
+            flushList();
+            html.push(`<h${hMatch[1].length}>${inlineFmt(hMatch[2])}</h${hMatch[1].length}>`);
+          } else if (trimmed.startsWith('> ')) {
+            flushList();
+            html.push(`<blockquote>${inlineFmt(trimmed.slice(2))}</blockquote>`);
+          } else if (/^[-*+]\s+/.test(trimmed)) {
+            if (!inUl) { html.push('<ul>'); inUl = true; }
+            html.push(`<li>${inlineFmt(trimmed.replace(/^[-*+]\s+/, ''))}</li>`);
+          } else {
+            flushList();
+            html.push(`<p>${inlineFmt(line)}</p>`);
+          }
+        }
+        flushList(); flushTable();
+        return `<div class="md">${html.join('')}</div>`;
+      }).join('');
+    }
+
+    function getFilteredSessions() {
+      if (!state.raw) return [];
+      let list = state.raw.sessions || [];
+      const now = Date.now();
+
+      if (!state.showSubagents) list = list.filter((s) => !s.isSubagent);
+      if (state.selectedAgents.size > 0) list = list.filter((s) => state.selectedAgents.has(s.agent));
+      if (state.project) list = list.filter((s) => s.projectName === state.project);
+      if (state.model) list = list.filter((s) => s.model === state.model);
+      if (state.minMessages > 0) list = list.filter((s) => (s.messageCount || 0) >= state.minMessages);
+
+      if (state.startDate) {
+        const startMs = new Date(state.startDate + 'T00:00:00').getTime();
+        list = list.filter((s) => (s.endedAt || s.startedAt || 0) >= startMs);
+      }
+      if (state.endDate) {
+        const endMs = new Date(state.endDate + 'T23:59:59.999').getTime();
+        list = list.filter((s) => (s.endedAt || s.startedAt || 0) <= endMs);
+      } else if (state.preset !== 'all' && !state.startDate) {
+        const days = Number(state.preset);
+        if (days === 1) {
+          const tk = dateKey(now);
+          list = list.filter((s) => dateKey(s.endedAt || s.startedAt) === tk);
+        } else if (days > 1) {
+          const cutoff = now - days * 86400000;
+          list = list.filter((s) => (s.endedAt || s.startedAt || 0) >= cutoff);
+        }
+      }
+
+      if (state.searchMode === 'fulltext' && state.fulltextMap) {
+        list = list.filter((s) => state.fulltextMap.has(s.id));
+      } else if (state.query) {
+        const q = state.query.toLowerCase();
+        list = list.filter((s) =>
+          (s.title || '').toLowerCase().includes(q) ||
+          (s.projectName || '').toLowerCase().includes(q) ||
+          (s.cwd || '').toLowerCase().includes(q) ||
+          (s.agentName || '').toLowerCase().includes(q) ||
+          (s.model || '').toLowerCase().includes(q)
+        );
+      }
+
+      const sorted = [...list];
+      if (state.searchMode === 'fulltext' && state.fulltextMap) {
+        sorted.sort((a, b) => (state.fulltextMap.get(b.id)?.hitCount || 0) - (state.fulltextMap.get(a.id)?.hitCount || 0));
+      } else if (state.sort === 'oldest') {
+        sorted.sort((a, b) => (a.startedAt || a.endedAt || 0) - (b.startedAt || b.endedAt || 0));
+      } else if (state.sort === 'messages') {
+        sorted.sort((a, b) => (b.messageCount || 0) - (a.messageCount || 0));
+      } else if (state.sort === 'tokens') {
+        sorted.sort((a, b) => ((b.inputTokens||0)+(b.outputTokens||0)) - ((a.inputTokens||0)+(a.outputTokens||0)));
+      } else {
+        sorted.sort((a, b) => (b.endedAt || b.startedAt || 0) - (a.endedAt || a.startedAt || 0));
+      }
+      return sorted;
+    }
+
+    function aggregate(sessions) {
+      const colorMap = Object.fromEntries((state.raw?.sources || []).map((s) => [s.id, agentColor(s.id, s.color)]));
+      const byAgent = new Map(), byProject = new Map(), byDay = new Map();
+      const byHour = Array(24).fill(0);
+      let messages = 0, turns = 0, inTok = 0, outTok = 0;
+
+      for (const s of sessions) {
+        messages += s.messageCount || 0;
+        turns += s.userTurns || 0;
+        inTok += s.inputTokens || 0;
+        outTok += s.outputTokens || 0;
+
+        if (!byAgent.has(s.agent)) byAgent.set(s.agent, { id: s.agent, name: s.agentName, color: colorMap[s.agent] || '#c6613f', sessions: 0, messages: 0 });
+        const ag = byAgent.get(s.agent); ag.sessions++; ag.messages += s.messageCount || 0;
+
+        const pn = s.projectName || '未归类';
+        if (!byProject.has(pn)) byProject.set(pn, { name: pn, sessions: 0, messages: 0 });
+        const pj = byProject.get(pn); pj.sessions++; pj.messages += s.messageCount || 0;
+
+        const act = s.endedAt || s.startedAt || 0;
+        if (act) {
+          const dk = dateKey(act);
+          if (!byDay.has(dk)) byDay.set(dk, { date: dk, sessions: 0, messages: 0 });
+          const d = byDay.get(dk); d.sessions++; d.messages += s.messageCount || 0;
+          byHour[new Date(act).getHours()]++;
+        }
+      }
+      return {
+        totalSessions: sessions.length,
+        totalMessages: messages,
+        totalTurns: turns,
+        inTok, outTok, totalTokens: inTok + outTok,
+        activeDays: byDay.size,
+        dayMap: byDay,
+        agents: [...byAgent.values()].sort((a, b) => b.sessions - a.sessions),
+        projects: [...byProject.values()].sort((a, b) => b.sessions - a.sessions),
+        daily: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)),
+        hourly: byHour,
+      };
+    }
+
+    function setView(v) {
+      state.view = v;
+      document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
+      document.querySelectorAll('.view-pane').forEach((p) => p.classList.toggle('active', p.id === `view-${v}`));
+      const filtered = getFilteredSessions();
+      if (v === 'explorer') {
+        renderExplorer(filtered);
+        if (!state.activeSessionId && filtered.length > 0) selectSession(filtered[0].id);
+      } else if (v === 'timeline') {
+        renderTimeline(filtered);
+      }
+    }
+
+    function renderSidebar() {
+      const baseSessions = (state.raw?.sessions || []).filter((s) => state.showSubagents || !s.isSubagent);
+      const agentCounts = new Map(), projCounts = new Map();
+      for (const s of baseSessions) {
+        agentCounts.set(s.agent, (agentCounts.get(s.agent) || 0) + 1);
+        const pn = s.projectName || '未归类';
+        projCounts.set(pn, (projCounts.get(pn) || 0) + 1);
+      }
+
+      const activeSources = (state.raw?.sources || []).filter((s) => (agentCounts.get(s.id) || 0) > 0);
+      document.getElementById('clearAgentsBtn').style.display = state.selectedAgents.size ? 'inline' : 'none';
+      document.getElementById('sbAgentList').innerHTML = activeSources.map((s) => `
+        <button class="sb-item ${state.selectedAgents.has(s.id) ? 'active' : ''}" data-sb-agent="${esc(s.id)}">
+          <span class="sb-item-left"><span class="dot" style="background:${agentColor(s.id, s.color)}"></span><span class="sb-item-name">${esc(s.displayName)}</span></span>
+          <span class="sb-num">${agentCounts.get(s.id) || 0}</span>
+        </button>`).join('');
+
+      const allProjs = [...projCounts.entries()].sort((a, b) => b[1] - a[1]);
+      const visibleProjs = state.showAllProjects ? allProjs.slice(0, 20) : allProjs.slice(0, 5);
+      document.getElementById('clearProjBtn').style.display = state.project ? 'inline' : 'none';
+      document.getElementById('sbProjectList').innerHTML = visibleProjs.map(([name, cnt]) => `
+        <button class="sb-item ${state.project === name ? 'active' : ''}" data-sb-proj="${esc(name)}">
+          <span class="sb-item-left"><span class="sb-item-name">${esc(name)}</span></span>
+          <span class="sb-num">${cnt}</span>
+        </button>`).join('');
+
+      const moreBtn = document.getElementById('toggleMoreProjBtn');
+      if (allProjs.length > 5) {
+        moreBtn.style.display = 'inline-block';
+        moreBtn.textContent = state.showAllProjects ? '收起项目' : `展开其余 ${allProjs.length - 5} 个项目`;
+      } else {
+        moreBtn.style.display = 'none';
+      }
+
+      const mdSel = document.getElementById('modelSelect');
+      const curModel = state.model;
+      mdSel.innerHTML = '<option value="">全部模型</option>' +
+        (state.raw?.stats?.models || []).map((m) => `<option value="${esc(m.name)}">${esc(m.name)} (${m.sessions})</option>`).join('');
+      mdSel.value = curModel;
+
+      const subCnt = (state.raw?.sessions || []).filter((s) => s.isSubagent).length;
+      document.getElementById('subagentText').textContent = `包含后台子任务 (${subCnt})`;
+
+      // Update advanced filter popover badge count
+      let advCnt = 0;
+      if (state.model) advCnt++;
+      if (state.minMessages > 0) advCnt++;
+      if (state.startDate || state.endDate) advCnt++;
+      if (state.sort !== 'latest') advCnt++;
+      if (state.showSubagents) advCnt++;
+      const badge = document.getElementById('advBadge');
+      badge.style.display = advCnt > 0 ? 'inline-block' : 'none';
+      badge.textContent = advCnt;
+      document.getElementById('filterPopBtn').classList.toggle('has-badge', advCnt > 0);
+    }
+
+    function renderFilterStrip() {
+      const chips = [];
+      for (const id of state.selectedAgents) {
+        const src = state.raw?.sources?.find((x) => x.id === id);
+        chips.push({ text: src?.displayName || id, clear: () => { state.selectedAgents.delete(id); onFilterChange(); } });
+      }
+      if (state.project) chips.push({ text: `项目: ${state.project}`, clear: () => { state.project = ''; onFilterChange(); } });
+      if (state.model) chips.push({ text: `模型: ${state.model}`, clear: () => { state.model = ''; onFilterChange(); } });
+      if (state.minMessages > 0) chips.push({ text: `≥ ${state.minMessages} 条`, clear: () => { state.minMessages = 0; document.getElementById('minMsgSelect').value = '0'; onFilterChange(); } });
+      if (state.startDate || state.endDate) chips.push({ text: `${state.startDate || '*'} ~ ${state.endDate || '*'}`, clear: () => { state.startDate = ''; state.endDate = ''; document.getElementById('startDate').value = ''; document.getElementById('endDate').value = ''; onFilterChange(); } });
+      if (state.query) chips.push({ text: `"${state.query}"`, clear: () => { state.query = ''; state.fulltextMap = null; document.getElementById('searchInput').value = ''; onFilterChange(); } });
+
+      const strip = document.getElementById('filterStrip');
+      if (!chips.length) { strip.classList.remove('show'); strip.innerHTML = ''; return; }
+      strip.classList.add('show');
+      strip.innerHTML = chips.map((c, idx) => `<span class="f-chip">${esc(c.text)} <button data-rm="${idx}">×</button></span>`).join('') +
+        `<button class="text-btn" id="resetAllBtn" style="margin-left:4px">清空筛选</button>`;
+      strip.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = () => chips[Number(b.dataset.rm)].clear(); });
+      document.getElementById('resetAllBtn').onclick = resetAllFilters;
+    }
+
+    function resetAllFilters() {
+      state.selectedAgents.clear();
+      state.project = ''; state.model = ''; state.minMessages = 0;
+      state.preset = 'all'; state.startDate = ''; state.endDate = '';
+      state.query = ''; state.fulltextMap = null;
+      document.getElementById('modelSelect').value = '';
+      document.getElementById('minMsgSelect').value = '0';
+      document.getElementById('startDate').value = '';
+      document.getElementById('endDate').value = '';
+      document.getElementById('searchInput').value = '';
+      document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('active', b.dataset.preset === 'all'));
+      onFilterChange();
+    }
+
+    function renderOverview(filtered) {
+      const st = aggregate(filtered);
+      document.getElementById('kpiStrip').innerHTML = [
+        { label: '会话数', val: st.totalSessions, sub: `活跃 ${st.activeDays} 天` },
+        { label: '消息总数', val: fmtNum(st.totalMessages), sub: `提问 ${fmtNum(st.totalTurns)} 轮` },
+        { label: 'Token 用量', val: fmtNum(st.totalTokens), sub: `输入 ${fmtNum(st.inTok)} · 输出 ${fmtNum(st.outTok)}` },
+        { label: '涉及项目', val: st.projects.length, sub: `覆盖 ${st.agents.length} 个工具` },
+      ].map((m) => `<div class="metric-cell"><div class="metric-label">${m.label}</div><div class="metric-val">${m.val}</div><div class="metric-sub">${m.sub}</div></div>`).join('');
+
+      // Heatmap
+      const weeks = 24;
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const totalCells = (weeks - 1) * 7 + (today.getDay() + 1);
+      const startDay = new Date(today.getTime() - (totalCells - 1) * 86400000);
+      let maxCnt = 1;
+      for (const v of st.dayMap.values()) if (v.sessions > maxCnt) maxCnt = v.sessions;
+      const cells = [];
+      for (let i = 0; i < totalCells; i++) {
+        const d = new Date(startDay.getTime() + i * 86400000);
+        const dk = dateKey(d.getTime());
+        const rec = st.dayMap.get(dk);
+        const cnt = rec ? rec.sessions : 0;
+        const r = cnt / maxCnt;
+        const lvl = !cnt ? '' : r > 0.75 ? 'l4' : r > 0.5 ? 'l3' : r > 0.25 ? 'l2' : 'l1';
+        cells.push(`<div class="heat-cell ${lvl}" data-jump-date="${dk}" title="${dk} · ${cnt} 条会话"></div>`);
+      }
+      document.getElementById('heatmapGrid').innerHTML = cells.join('');
+      document.getElementById('heatmapRange').textContent = `${dateKey(startDay.getTime())} ~ ${dateKey(today.getTime())}`;
+
+      // Daily Bars
+      const days = st.daily.slice(-30);
+      const maxD = Math.max(1, ...days.map((d) => d.sessions));
+      document.getElementById('dailyBars').innerHTML = days.length ? days.map((d) => {
+        const h = Math.max(5, Math.round((d.sessions / maxD) * 100));
+        return `<div class="vcol" data-jump-date="${d.date}"><div class="vtip">${d.date} · ${d.sessions} 会话</div><div class="vbar" style="height:${h}%"></div></div>`;
+      }).join('') : '<div class="empty-state" style="width:100%">暂无数据</div>';
+      document.getElementById('dailyAxis').innerHTML = days.length ? `<span>${days[0].date}</span><span>${days[days.length - 1].date}</span>` : '';
+
+      // 24h Bars
+      const maxH = Math.max(1, ...st.hourly);
+      document.getElementById('hourBars').innerHTML = st.hourly.map((cnt, h) => {
+        const pct = cnt > 0 ? Math.max(6, Math.round((cnt / maxH) * 100)) : 2;
+        return `<div class="vcol" style="cursor:default"><div class="vtip">${String(h).padStart(2,'0')}:00 · ${cnt} 会话</div><div class="vbar" style="height:${pct}%;background:${cnt ? 'var(--emerald)' : 'var(--border)'}"></div></div>`;
+      }).join('');
+
+      // Agents & Projects
+      const maxA = Math.max(1, ...st.agents.map((a) => a.sessions));
+      document.getElementById('agentRows').innerHTML = st.agents.length ? st.agents.map((a) => {
+        const pct = ((a.sessions / Math.max(1, st.totalSessions)) * 100).toFixed(0);
+        return `<div class="data-row" data-jump-agent="${esc(a.id)}">
+          <div class="data-name"><span class="dot" style="background:${a.color}"></span><span>${esc(a.name)}</span></div>
+          <div class="data-track"><div class="data-fill" style="width:${(a.sessions / maxA) * 100}%;background:${a.color}"></div></div>
+          <div class="data-nums">${a.sessions} (${pct}%)</div>
+        </div>`;
+      }).join('') : '<div class="empty-state">暂无数据</div>';
+
+      const topP = st.projects.slice(0, 8);
+      const maxP = Math.max(1, ...topP.map((p) => p.sessions));
+      document.getElementById('projectRows').innerHTML = topP.length ? topP.map((p) => `
+        <div class="data-row" data-jump-project="${esc(p.name)}">
+          <div class="data-name"><span>${esc(p.name)}</span></div>
+          <div class="data-track"><div class="data-fill" style="width:${(p.sessions / maxP) * 100}%;background:var(--emerald)"></div></div>
+          <div class="data-nums">${p.sessions} 条 · ${fmtNum(p.messages)} 消息</div>
+        </div>`).join('') : '<div class="empty-state">暂无数据</div>';
+
+      // Collapsed Source Summary
+      const sources = state.raw?.sources || [];
+      const okSources = sources.filter((s) => s.status === 'ok');
+      document.getElementById('probeSummary').textContent =
+        `已自动接入 ${okSources.length} 个本地数据源（${okSources.map((s) => s.displayName).join(' · ')}），耗时 ${state.raw?.durationMs || 0}ms`;
+      const sortedSrc = [...sources].sort((a, b) => ({ ok:0, empty:1, error:2, missing:3 }[a.status] ?? 9) - ({ ok:0, empty:1, error:2, missing:3 }[b.status] ?? 9));
+      document.getElementById('probeGrid').innerHTML = sortedSrc.map((s) => {
+        const stLabel = s.status === 'ok' ? `${s.count} 条` : s.status === 'empty' ? '已安装(空)' : '未安装';
+        return `<div class="probe-item ${s.status}" title="${esc(s.rootDir)}">
+          <span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:${s.status === 'missing' ? 'var(--text-muted)' : agentColor(s.id, s.color)}"></span>${esc(s.displayName)}</span>
+          <span style="color:var(--text-muted)">${stLabel}</span>
+        </div>`;
+      }).join('');
+    }
+
+    function renderTimeline(filtered) {
+      const container = document.getElementById('timelineBody');
+      const colorMap = Object.fromEntries((state.raw?.sources || []).map((s) => [s.id, agentColor(s.id, s.color)]));
+      const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+      if (!filtered.length) {
+        document.getElementById('tlSummaryText').textContent = '0 条会话';
+        container.innerHTML = '<div class="empty-state">没有匹配的会话记录</div>';
+        return;
+      }
+
+      const cardHtml = (s) => {
+        const color = colorMap[s.agent] || '#c6613f';
+        const d = s.endedAt || s.startedAt ? new Date(s.endedAt || s.startedAt) : null;
+        const hm = d ? `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}` : '-';
+        const dur = fmtCleanDuration(s.startedAt, s.endedAt);
+        return `<div class="tl-card" data-tl-open="${esc(s.id)}">
+          <div class="tl-hm">${hm}</div>
+          <div class="tl-info">
+            <div class="tl-title">${esc(s.title)}</div>
+            <div class="tl-sub">
+              <span class="dot" style="background:${color}"></span>
+              <span style="font-weight:550;color:var(--text-primary)">${esc(s.agentName)}</span>
+              <span>·</span><span>${esc(s.projectName)}</span>
+              ${dur ? `<span>·</span><span>${dur}</span>` : ''}
+            </div>
+          </div>
+          <div class="tl-count">${s.messageCount} 条</div>
+        </div>`;
+      };
+
+      if (state.timelineMode === 'by-day') {
+        const byDay = new Map();
+        for (const s of filtered) {
+          const dk = dateKey(s.endedAt || s.startedAt) || '未知日期';
+          if (!byDay.has(dk)) byDay.set(dk, []);
+          byDay.get(dk).push(s);
+        }
+        const days = [...byDay.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+        document.getElementById('tlSummaryText').textContent = `${days.length} 个活跃日 · ${filtered.length} 条会话`;
+        container.innerHTML = days.slice(0, 60).map(([dk, items]) => {
+          const wd = /^\d{4}-\d{2}-\d{2}$/.test(dk) ? weekdays[new Date(dk + 'T12:00:00').getDay()] : '';
+          return `<div class="tl-group">
+            <div class="tl-date-head">
+              <div class="tl-date-title"><span>${dk}</span><span style="font-weight:400;font-size:12px;color:var(--text-muted)">${wd}</span></div>
+              <div class="tl-date-meta">${items.length} 条会话</div>
+            </div>
+            <div class="tl-list">${items.map(cardHtml).join('')}</div>
+          </div>`;
+        }).join('');
+      } else {
+        const byProj = new Map();
+        for (const s of filtered) {
+          const pn = s.projectName || '未归类';
+          if (!byProj.has(pn)) byProj.set(pn, []);
+          byProj.get(pn).push(s);
+        }
+        const projs = [...byProj.entries()].sort((a, b) => b[1].length - a[1].length);
+        document.getElementById('tlSummaryText').textContent = `${projs.length} 个项目 · ${filtered.length} 条会话`;
+        container.innerHTML = projs.slice(0, 40).map(([pn, items]) => {
+          const agents = [...new Set(items.map((x) => x.agentName))].join(' · ');
+          const dayMap = new Map();
+          for (const s of items) {
+            const dk = dateKey(s.endedAt || s.startedAt) || '未知日期';
+            if (!dayMap.has(dk)) dayMap.set(dk, []);
+            dayMap.get(dk).push(s);
+          }
+          const subDays = [...dayMap.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+          return `<div class="tl-group">
+            <div class="tl-date-head">
+              <div class="tl-date-title"><span>${esc(pn)}</span></div>
+              <div class="tl-date-meta">${items.length} 条会话 · ${esc(agents)}</div>
+            </div>
+            <div class="tl-list">
+              ${subDays.map(([dk, dItems]) => `<div class="tl-subday">${dk}</div>${dItems.map(cardHtml).join('')}`).join('')}
+            </div>
+          </div>`;
+        }).join('');
+      }
+    }
+
+    function renderExplorer(filteredInput) {
+      const filtered = filteredInput || getFilteredSessions();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+      const start = (state.page - 1) * PAGE_SIZE;
+      const pageItems = filtered.slice(start, start + PAGE_SIZE);
+      const colorMap = Object.fromEntries((state.raw?.sources || []).map((s) => [s.id, agentColor(s.id, s.color)]));
+
+      document.getElementById('masterCountText').textContent = state.searchingFulltext ? '检索中...' : `${filtered.length} 条会话`;
+      document.getElementById('pageText').textContent = `${state.page} / ${totalPages}`;
+      document.getElementById('prevPageBtn').disabled = state.page <= 1;
+      document.getElementById('nextPageBtn').disabled = state.page >= totalPages;
+
+      const bBtn = document.getElementById('batchExportBtn');
+      const cBtn = document.getElementById('clearCheckBtn');
+      bBtn.style.display = state.checkedIds.size ? 'inline-flex' : 'none';
+      cBtn.style.display = state.checkedIds.size ? 'inline-flex' : 'none';
+      bBtn.textContent = `导出 (${state.checkedIds.size})`;
+      document.getElementById('selectPageBox').checked = pageItems.length > 0 && pageItems.every((s) => state.checkedIds.has(s.id));
+
+      const listEl = document.getElementById('masterList');
+      if (!pageItems.length) {
+        listEl.innerHTML = '<div class="empty-state">没有匹配的会话</div>';
+        return;
+      }
+      listEl.innerHTML = pageItems.map((s) => {
+        const color = colorMap[s.agent] || '#c6613f';
+        const ft = state.fulltextMap?.get(s.id);
+        return `<div class="s-row ${state.activeSessionId === s.id ? 'selected' : ''}" data-sid="${esc(s.id)}">
+          <input type="checkbox" data-cid="${esc(s.id)}" ${state.checkedIds.has(s.id) ? 'checked' : ''} />
+          <div class="s-body">
+            <div class="s-title">${highlightHtml(esc(s.title), state.searchMode === 'meta' ? state.query : '')}</div>
+            <div class="s-meta">
+              <span class="dot" style="background:${color}"></span>
+              <span style="color:var(--text-secondary);font-weight:500">${esc(s.agentName)}</span>
+              <span>·</span><span>${esc(s.projectName)}</span>
+              <span>·</span><span>${s.messageCount} 条</span>
+              <span style="margin-left:auto">${fmtShortTime(s.endedAt || s.startedAt)}</span>
+            </div>
+            ${ft ? `<div class="s-hit">${ft.hitCount} 处命中: ${highlightHtml(esc(ft.snippet), state.query)}</div>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function selectSession(id) {
+      state.activeSessionId = id;
+      state.readerQuery = state.searchMode === 'fulltext' ? state.query : '';
+      renderExplorer();
+      const col = document.getElementById('detailCol');
+      col.innerHTML = '<div class="empty-state" style="margin:auto">加载中...</div>';
+      const res = await fetch('/api/session/' + encodeURIComponent(id));
+      state.activeDetail = await res.json();
+      renderDetail();
+    }
+
+    function renderDetail() {
+      const col = document.getElementById('detailCol');
+      if (!state.activeDetail?.session) return;
+      const { session, messages } = state.activeDetail;
+      const filtered = getFilteredSessions();
+      const idx = filtered.findIndex((s) => s.id === session.id);
+      const prevId = idx > 0 ? filtered[idx - 1].id : null;
+      const nextId = idx >= 0 && idx < filtered.length - 1 ? filtered[idx + 1].id : null;
+
+      let shown = messages.map((m, origIdx) => ({ ...m, origIdx }));
+      if (state.readerRole !== 'all') shown = shown.filter((m) => m.role === state.readerRole);
+      if (state.readerQuery) {
+        const rq = state.readerQuery.toLowerCase();
+        shown = shown.filter((m) => (m.text || '').toLowerCase().includes(rq));
+      }
+
+      const userTurns = messages.map((m, origIdx) => ({ ...m, origIdx })).filter((m) => m.role === 'user');
+      const tok = (session.inputTokens || 0) + (session.outputTokens || 0);
+
+      col.innerHTML = `
+        <div class="reader-bar">
+          <div class="rb-row1">
+            <div class="rb-title" title="${esc(session.title)}">${esc(session.title)}</div>
+            <div class="rb-actions">
+              ${userTurns.length > 1 ? `
+                <div class="pop-anchor" id="outlineAnchor">
+                  <button class="btn" id="outlineBtn" style="height:26px;padding:0 9px">目录 (${userTurns.length}轮)</button>
+                  <div class="popover outline-pop" id="outlinePop">
+                    ${userTurns.map((u, uIdx) => `<button class="outline-item" data-jump-msg="msg-${u.origIdx}">#${uIdx + 1} · ${esc(u.text.replace(/\s+/g, ' ').slice(0, 40))}</button>`).join('')}
+                  </div>
+                </div>` : ''}
+              <button class="btn" id="prevSessBtn" ${prevId ? '' : 'disabled'} style="height:26px;padding:0 8px" title="上一条 (↑)">↑</button>
+              <button class="btn" id="nextSessBtn" ${nextId ? '' : 'disabled'} style="height:26px;padding:0 8px" title="下一条 (↓)">↓</button>
+              <a class="btn primary" href="/api/session/${encodeURIComponent(session.id)}?format=md" download style="height:26px;padding:0 10px">导出 MD</a>
+            </div>
+          </div>
+
+          <div class="rb-row2">
+            <div class="rb-meta">
+              <span style="color:var(--text-primary);font-weight:550">${esc(session.agentName)}</span>
+              <span>·</span><span>${esc(session.projectName)}</span>
+              <span>·</span><span>${fmtFullTime(session.startedAt)}</span>
+              ${session.model ? `<span>·</span><span class="mono" style="font-size:11px">${esc(session.model)}</span>` : ''}
+              ${tok ? `<span>·</span><span class="mono" style="font-size:11px">${fmtNum(tok)} tokens</span>` : ''}
+              ${session.cwd ? `<span>·</span><button class="text-btn" data-copy="${encodeURIComponent(session.cwd)}" title="${esc(session.cwd)}">复制路径</button>` : ''}
+            </div>
+            <div class="rb-tools">
+              <input class="mini-search" id="readerSearchInput" type="search" value="${esc(state.readerQuery)}" placeholder="在对话中查找..." />
+              <div class="seg-group" style="height:26px">
+                <button class="seg-btn ${state.readerRole === 'all' ? 'active' : ''}" data-rrole="all" style="height:20px;padding:0 7px">全部</button>
+                <button class="seg-btn ${state.readerRole === 'user' ? 'active' : ''}" data-rrole="user" style="height:20px;padding:0 7px">仅提问</button>
+              </div>
+              <button class="text-btn" id="collapseToggleBtn" style="color:var(--text-muted)">${state.collapseLong ? '折叠长文' : '全部展开'}</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="dialogue-scroll">
+          <div class="dialogue-inner">
+            ${shown.length ? shown.map((m, i) => {
+              const isLong = state.collapseLong && (m.text || '').length > 2000 && !state.readerQuery;
+              return `<article class="${m.role === 'user' ? 'turn-user' : 'turn-asst'}" id="msg-${m.origIdx}">
+                <div class="turn-head">
+                  <span class="role-tag">${m.role === 'user' ? '提问' : '回复'}</span>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span class="mono">${m.timestamp ? fmtShortTime(m.timestamp) : `#${m.origIdx + 1}`}</span>
+                    <button class="copy-mini" data-copy-msg="${i}">复制</button>
+                  </div>
+                </div>
+                <div class="turn-body ${isLong ? 'collapsed' : ''}" id="tbody-${i}">${renderMarkdown(m.text, state.readerQuery)}</div>
+                ${isLong ? `<button class="expand-btn" data-exp="${i}">展开完整内容（${m.text.length} 字）</button>` : ''}
+              </article>`;
+            }).join('') : '<div class="empty-state">无匹配消息</div>'}
+          </div>
+        </div>
+      `;
+
+      if (prevId) document.getElementById('prevSessBtn').onclick = () => selectSession(prevId);
+      if (nextId) document.getElementById('nextSessBtn').onclick = () => selectSession(nextId);
+      const outBtn = document.getElementById('outlineBtn');
+      const outPop = document.getElementById('outlinePop');
+      if (outBtn && outPop) {
+        outBtn.onclick = (e) => { e.stopPropagation(); outPop.classList.toggle('open'); };
+        outPop.querySelectorAll('[data-jump-msg]').forEach((b) => {
+          b.onclick = () => {
+            outPop.classList.remove('open');
+            if (state.readerRole === 'assistant') { state.readerRole = 'all'; renderDetail(); }
+            setTimeout(() => document.getElementById(b.dataset.jumpMsg)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 20);
+          };
+        });
+      }
+      document.getElementById('readerSearchInput').oninput = (e) => {
+        state.readerQuery = e.target.value.trim();
+        renderDetail();
+        const inp = document.getElementById('readerSearchInput');
+        inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+      };
+      col.querySelectorAll('[data-rrole]').forEach((b) => { b.onclick = () => { state.readerRole = b.dataset.rrole; renderDetail(); }; });
+      document.getElementById('collapseToggleBtn').onclick = () => { state.collapseLong = !state.collapseLong; renderDetail(); };
+      col.querySelectorAll('[data-copy]').forEach((el) => { el.onclick = () => copyText(decodeURIComponent(el.dataset.copy), '路径已复制'); });
+      col.querySelectorAll('[data-copy-msg]').forEach((el) => { el.onclick = () => copyText(shown[Number(el.dataset.copyMsg)]?.text || '', '消息已复制'); });
+      col.querySelectorAll('[data-copy-code]').forEach((el) => { el.onclick = () => copyText(decodeURIComponent(el.dataset.copyCode), '代码已复制'); });
+      col.querySelectorAll('[data-exp]').forEach((el) => {
+        el.onclick = () => { document.getElementById(`tbody-${el.dataset.exp}`)?.classList.remove('collapsed'); el.remove(); };
+      });
+    }
+
+    async function runFulltextSearch() {
+      const q = state.query.trim();
+      if (q.length < 2) { showToast('全文搜索请至少输入 2 个字'); return; }
+      state.searchingFulltext = true;
+      setView('explorer');
+      renderExplorer();
+      try {
+        const params = new URLSearchParams({ q });
+        if (state.selectedAgents.size === 1) params.set('agent', [...state.selectedAgents][0]);
+        if (state.project) params.set('project', state.project);
+        const res = await fetch('/api/search?' + params.toString());
+        const data = await res.json();
+        state.fulltextMap = new Map((data.matches || []).map((m) => [m.id, m]));
+        showToast(`命中 ${state.fulltextMap.size} 条会话`);
+      } finally {
+        state.searchingFulltext = false;
+        onFilterChange();
+      }
+    }
+
+    async function batchExportSelected() {
+      const ids = [...state.checkedIds];
+      if (!ids.length) return;
+      const res = await fetch('/api/export-batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      });
+      if (!res.ok) { showToast('导出失败'); return; }
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `agent-lens-archive-${ids.length}.md`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast(`已导出 ${ids.length} 条会话`);
+    }
+
+    function onFilterChange() {
+      state.page = 1;
+      const filtered = getFilteredSessions();
+      document.getElementById('navSessionCount').textContent = filtered.length;
+      renderSidebar();
+      renderFilterStrip();
+      renderOverview(filtered);
+      if (state.view === 'timeline') renderTimeline(filtered);
+      if (state.view === 'explorer') renderExplorer(filtered);
+    }
+
+    async function loadData(refresh = false) {
+      const res = await fetch('/api/overview' + (refresh ? '?refresh=1' : ''));
+      state.raw = await res.json();
+      onFilterChange();
+      if (refresh) showToast('已刷新本地数据');
+    }
+
+    // UI Event Bindings
+    document.getElementById('toggleSidebarBtn').onclick = () => document.getElementById('appShell').classList.toggle('sidebar-collapsed');
+    document.querySelectorAll('[data-view]').forEach((b) => { b.onclick = () => setView(b.dataset.view); });
+    document.getElementById('refreshBtn').onclick = () => loadData(true);
+
+    function applyTheme(theme) {
+      document.documentElement.dataset.theme = theme;
+      document.getElementById('themeIcon').innerHTML = `<use href="${theme === 'dark' ? '#i-sun' : '#i-moon'}"/>`;
+      localStorage.setItem('agent-lens-theme-v2', theme);
+    }
+    document.getElementById('themeBtn').onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    applyTheme(localStorage.getItem('agent-lens-theme-v2') || 'light');
+
+    // Filter Popover Toggle & Outside Click Close
+    document.getElementById('filterPopBtn').onclick = (e) => {
+      e.stopPropagation();
+      document.getElementById('filterPopover').classList.toggle('open');
+    };
+    document.addEventListener('click', (e) => {
+      const pop = document.getElementById('filterPopover');
+      if (pop.classList.contains('open') && !e.target.closest('#filterPopAnchor')) pop.classList.remove('open');
+      const outPop = document.getElementById('outlinePop');
+      if (outPop && outPop.classList.contains('open') && !e.target.closest('#outlineAnchor')) outPop.classList.remove('open');
+    });
+
+    // Overview Activity Chart Tabs
+    document.querySelectorAll('[data-chart-tab]').forEach((b) => {
+      b.onclick = () => {
+        document.querySelectorAll('[data-chart-tab]').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        const tab = b.dataset.chartTab;
+        document.getElementById('chart-heatmap').style.display = tab === 'heatmap' ? 'block' : 'none';
+        document.getElementById('chart-daily').style.display = tab === 'daily' ? 'block' : 'none';
+        document.getElementById('chart-hourly').style.display = tab === 'hourly' ? 'block' : 'none';
+      };
+    });
+    document.getElementById('toggleProbeBtn').onclick = (e) => {
+      const grid = document.getElementById('probeGrid');
+      const open = grid.classList.toggle('open');
+      e.target.textContent = open ? '收起探测详情' : '查看全部 17 个探测详情';
+    };
+
+    // Sidebar Filters
+    document.getElementById('sbAgentList').onclick = (e) => {
+      const btn = e.target.closest('[data-sb-agent]');
+      if (!btn) return;
+      const id = btn.dataset.sbAgent;
+      if (state.selectedAgents.has(id)) state.selectedAgents.delete(id); else state.selectedAgents.add(id);
+      onFilterChange();
+    };
+    document.getElementById('clearAgentsBtn').onclick = () => { state.selectedAgents.clear(); onFilterChange(); };
+    document.getElementById('sbProjectList').onclick = (e) => {
+      const btn = e.target.closest('[data-sb-proj]');
+      if (!btn) return;
+      state.project = state.project === btn.dataset.sbProj ? '' : btn.dataset.sbProj;
+      onFilterChange();
+    };
+    document.getElementById('clearProjBtn').onclick = () => { state.project = ''; onFilterChange(); };
+    document.getElementById('toggleMoreProjBtn').onclick = () => { state.showAllProjects = !state.showAllProjects; renderSidebar(); };
+    document.getElementById('showSubagentsBox').onchange = (e) => { state.showSubagents = e.target.checked; onFilterChange(); };
+
+    // Topbar & Popover Controls
+    document.querySelectorAll('[data-smode]').forEach((b) => {
+      b.onclick = () => {
+        document.querySelectorAll('[data-smode]').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        state.searchMode = b.dataset.smode;
+        state.fulltextMap = null;
+        if (state.searchMode === 'fulltext' && state.query.length >= 2) runFulltextSearch();
+        else onFilterChange();
+      };
+    });
+    document.getElementById('searchInput').oninput = (e) => {
+      state.query = e.target.value.trim();
+      if (state.searchMode === 'meta') onFilterChange();
+      else if (!state.query) { state.fulltextMap = null; onFilterChange(); }
+    };
+    document.getElementById('searchInput').onkeydown = (e) => {
+      if (e.key === 'Enter' && state.searchMode === 'fulltext') runFulltextSearch();
+    };
+    document.querySelectorAll('[data-preset]').forEach((b) => {
+      b.onclick = () => {
+        document.querySelectorAll('[data-preset]').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        state.preset = b.dataset.preset;
+        state.startDate = ''; state.endDate = '';
+        document.getElementById('startDate').value = '';
+        document.getElementById('endDate').value = '';
+        onFilterChange();
+      };
+    });
+    document.getElementById('startDate').onchange = (e) => {
+      state.startDate = e.target.value;
+      document.querySelectorAll('[data-preset]').forEach((x) => x.classList.remove('active'));
+      onFilterChange();
+    };
+    document.getElementById('endDate').onchange = (e) => {
+      state.endDate = e.target.value;
+      document.querySelectorAll('[data-preset]').forEach((x) => x.classList.remove('active'));
+      onFilterChange();
+    };
+    document.getElementById('modelSelect').onchange = (e) => { state.model = e.target.value; onFilterChange(); };
+    document.getElementById('minMsgSelect').onchange = (e) => { state.minMessages = Number(e.target.value); onFilterChange(); };
+    document.getElementById('sortSelect').onchange = (e) => { state.sort = e.target.value; onFilterChange(); };
+
+    // Cross-Filtering Clicks
+    document.getElementById('view-overview').onclick = (e) => {
+      const ag = e.target.closest('[data-jump-agent]');
+      if (ag) { state.selectedAgents.clear(); state.selectedAgents.add(ag.dataset.jumpAgent); onFilterChange(); setView('explorer'); return; }
+      const pj = e.target.closest('[data-jump-project]');
+      if (pj) { state.project = pj.dataset.jumpProject; onFilterChange(); setView('explorer'); return; }
+      const dt = e.target.closest('[data-jump-date]');
+      if (dt) {
+        state.startDate = dt.dataset.jumpDate; state.endDate = dt.dataset.jumpDate;
+        document.getElementById('startDate').value = state.startDate;
+        document.getElementById('endDate').value = state.endDate;
+        document.querySelectorAll('[data-preset]').forEach((x) => x.classList.remove('active'));
+        onFilterChange(); setView('explorer');
+      }
+    };
+
+    document.querySelectorAll('[data-tl-mode]').forEach((b) => {
+      b.onclick = () => {
+        document.querySelectorAll('[data-tl-mode]').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        state.timelineMode = b.dataset.tlMode;
+        renderTimeline(getFilteredSessions());
+      };
+    });
+    document.getElementById('timelineBody').onclick = (e) => {
+      const card = e.target.closest('[data-tl-open]');
+      if (!card) return;
+      setView('explorer');
+      selectSession(card.dataset.tlOpen);
+    };
+
+    document.getElementById('masterList').onclick = (e) => {
+      const cb = e.target.closest('[data-cid]');
+      if (cb) {
+        e.stopPropagation();
+        if (cb.checked) state.checkedIds.add(cb.dataset.cid); else state.checkedIds.delete(cb.dataset.cid);
+        renderExplorer();
+        return;
+      }
+      const row = e.target.closest('[data-sid]');
+      if (row) selectSession(row.dataset.sid);
+    };
+    document.getElementById('selectPageBox').onchange = (e) => {
+      const filtered = getFilteredSessions();
+      const start = (state.page - 1) * PAGE_SIZE;
+      for (const s of filtered.slice(start, start + PAGE_SIZE)) {
+        if (e.target.checked) state.checkedIds.add(s.id); else state.checkedIds.delete(s.id);
+      }
+      renderExplorer();
+    };
+    document.getElementById('clearCheckBtn').onclick = () => { state.checkedIds.clear(); renderExplorer(); };
+    document.getElementById('batchExportBtn').onclick = batchExportSelected;
+    document.getElementById('prevPageBtn').onclick = () => { if (state.page > 1) { state.page--; renderExplorer(); } };
+    document.getElementById('nextPageBtn').onclick = () => { state.page++; renderExplorer(); };
+
+    document.addEventListener('keydown', (e) => {
+      const inInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+      if ((e.key === '/' && !inInput) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
+        e.preventDefault(); document.getElementById('searchInput').focus();
+      } else if (e.key === 'Escape') {
+        document.getElementById('filterPopover').classList.remove('open');
+        document.getElementById('outlinePop')?.classList.remove('open');
+      } else if (!inInput && state.view === 'explorer' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        const filtered = getFilteredSessions();
+        if (!filtered.length) return;
+        e.preventDefault();
+        const idx = filtered.findIndex((s) => s.id === state.activeSessionId);
+        const nextIdx = e.key === 'ArrowDown' ? Math.min(filtered.length - 1, idx + 1) : Math.max(0, idx - 1);
+        selectSession(filtered[nextIdx].id);
+      }
+    });
+
+    loadData(false);
+  </script>
+</body>
+</html>

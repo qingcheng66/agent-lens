@@ -1,0 +1,64 @@
+# Agent Lens
+
+纯本地只读的多 Agent AI 会话**自动探测、统计分析、时间轴回溯与全文查阅归档**工作台（**零外部依赖、零联网上传，数据 100% 留在本地**）。
+
+## 核心特性
+
+- **17+ 主流 AI Agent 自动探测**：开箱即用，自动识别本机已安装的 CLI 与 IDE Agent 数据源，并按 Git 仓库根目录精准归一化项目归属、自动过滤后台子任务噪音。
+- **零外部依赖**：基于 Node.js 22.5+ 原生 ESM 与内置 `node:sqlite`（只读模式），无需编译任何 C++ 原生扩展。
+- **暖纸质感本地 Web 工作台**：
+  - **统计总览**：会话/消息/Token 全景指标、近 24 周活跃热力矩阵、近 30 日趋势、24 小时工作节律、工具与项目排行（支持点击穿透筛选）。
+  - **跨工具时间轴**：支持「按日期」与「按项目 × 日期」回溯多 Agent 交替协作轨迹。
+  - **分栏会话查阅器**：支持标题与**全文对话正文穿透检索**、Markdown/表格/代码块渲染与一键复制、长会话「提问目录」快速跳转、单条或批量勾选合并导出 Markdown。
+- **终端 CLI 报告**：一行命令在终端输出可视化统计报表、探测清单或导出单条对话。
+
+## 内置支持的 Agent
+
+| 类别 | 已预置自动探测的 Agent |
+| --- | --- |
+| **CLI Agent** | Claude Code、Codex、OpenCode、Copilot CLI、Gemini CLI、Qwen Code、Kimi Code / CLI、Qoder CLI、OpenClaw、WorkBuddy / CodeBuddy |
+| **IDE / 桌面端** | Antigravity、Cursor、VS Code Copilot、TRAE、Claude Desktop |
+| **IDE 插件** | Cline、Roo Code |
+
+## 安装与快速开始
+
+需要 **Node.js ≥ 22.5.0**。
+
+```bash
+git clone https://github.com/qingcheng66/agent-lens.git
+cd agent-lens
+
+# 注册全局命令 agent-lens（可选）
+npm link
+
+# 启动本地 Web 工作台（默认仅监听 127.0.0.1 并自动打开浏览器）
+agent-lens
+```
+
+如果不安装全局命令，也可直接运行或双击 macOS 启动脚本 `启动看板.command`：
+
+```bash
+node ./bin/agent-lens.js           # 启动本地 Web 工作台
+node ./bin/agent-lens.js detect    # 自动探测本机已安装的所有 Agent
+node ./bin/agent-lens.js stats     # 终端查看全景统计报告（支持 --days 7 / --agent claude-code）
+node ./bin/agent-lens.js list -q "关键词"
+node ./bin/agent-lens.js export <session-id> -o session.md
+```
+
+## 自定义扩展更多 Agent（免改代码）
+
+创建 `~/.agent-lens.json` 即可追加任意基于 JSONL 的自定义 Agent：
+
+```json
+{
+  "customAgents": [
+    {
+      "id": "my-agent",
+      "displayName": "My Custom Agent",
+      "color": "#c6613f",
+      "category": "Custom",
+      "paths": ["~/.my-agent/sessions"]
+    }
+  ]
+}
+```

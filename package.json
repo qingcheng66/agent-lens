@@ -1,0 +1,31 @@
+{
+  "name": "agent-lens",
+  "version": "0.1.0",
+  "description": "Local-only multi-agent AI session statistics, timeline, search, and Markdown archive workbench",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/qingcheng66/agent-lens.git"
+  },
+  "keywords": [
+    "ai-agent",
+    "claude-code",
+    "codex",
+    "opencode",
+    "cursor",
+    "session-analytics",
+    "local-first"
+  ],
+  "bin": {
+    "agent-lens": "./bin/agent-lens.js"
+  },
+  "scripts": {
+    "start": "node bin/agent-lens.js web",
+    "stats": "node bin/agent-lens.js stats",
+    "detect": "node bin/agent-lens.js detect"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}
