@@ -5,9 +5,17 @@ import { syncIndex, searchIndex } from './index-db.js';
 const SERVER_INFO = { name: 'agent-lens', version: '0.2.0' };
 const SUPPORTED_PROTOCOL = '2024-11-05';
 
+const READ_ONLY_ANNOTATIONS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
+
 const TOOLS = [
   {
     name: 'list_sessions',
+    annotations: READ_ONLY_ANNOTATIONS,
     description:
       'List local AI coding agent sessions across all detected tools (Claude Code, Codex, Antigravity, OpenCode, Cursor, Copilot, etc.) with optional filtering by project, agent, or date range.',
     inputSchema: {
@@ -25,6 +33,7 @@ const TOOLS = [
   },
   {
     name: 'search_sessions',
+    annotations: READ_ONLY_ANNOTATIONS,
     description:
       'Fast full-text search across all local AI agent conversation histories (backed by SQLite FTS5 incremental index). Great for finding past debugging solutions, architectural decisions, or discussions from other agents.',
     inputSchema: {
@@ -42,6 +51,7 @@ const TOOLS = [
   },
   {
     name: 'get_session_detail',
+    annotations: READ_ONLY_ANNOTATIONS,
     description:
       'Read conversation messages from a specific local session by its session_id (obtained from list_sessions or search_sessions).',
     inputSchema: {
@@ -62,6 +72,7 @@ const TOOLS = [
   },
   {
     name: 'build_handoff_context',
+    annotations: READ_ONLY_ANNOTATIONS,
     description:
       'Distill a specific session into a compact Markdown handoff brief (metadata, chronological user prompts, and latest assistant conclusions) so another AI agent can seamlessly continue the work.',
     inputSchema: {
