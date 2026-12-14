@@ -44,7 +44,14 @@ node ./bin/agent-lens.js stats     # 终端查看全景统计报告（支持 --d
 node ./bin/agent-lens.js list -q "关键词"
 node ./bin/agent-lens.js export <session-id> -o session.md
 node ./bin/agent-lens.js export <session-id> --redact --format html -o replay.html
+node ./bin/agent-lens.js worklog --days 7 -o weekly-digest.md
 ```
+
+## 效率诊断、Prompt 库与 Git 工作账本（v0.4 – v0.5）
+
+- **成本与效率诊断**：内置主流模型参考单价表核算估算花费，在总览页「效率与成本」标签中按轮次自动识别高效聚焦 / 常规迭代 / 超长拉锯会话；
+- **个人 Prompt 资产库**：在会话阅读器任意提问右上角点击「收藏」，即可沉淀到 `~/.agent-lens/prompts.json`，支持标签与检索复用；
+- **Git 联动工作账本 & 可选智能周报**：在「时间轴」支持一键叠加项目真实 `git commit`；在「工作账本」或 CLI `agent-lens worklog` 中可零 API 依赖提取「AI 会话 + Git 提交」结构化素材，并支持配置本地 Ollama 或 OpenAI 兼容 API（仅存本地 `~/.agent-lens/llm-config.json`）按「周报 / 技术复盘 / 简历 STAR」一键成稿。
 
 ## 本地隐私脱敏与单文件 HTML 协作回放（v0.3）
 

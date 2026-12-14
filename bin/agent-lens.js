@@ -1,8 +1,11 @@
 #!/usr/bin/env node
+import { writeFileSync } from 'node:fs';
 import { runStatsCommand, runListCommand, runExportCommand, runDetectCommand } from '../src/cli.js';
 import { startWebServer } from '../src/server.js';
 import { startMcpServer } from '../src/mcp.js';
 import { syncIndex, searchIndex } from '../src/index-db.js';
+import { scanAll } from '../src/scanner.js';
+import { collectProjectCommits, buildWorklogDigest } from '../src/worklog.js';
 
 function printHelp() {
   console.log(`
@@ -14,6 +17,8 @@ Agent Lens — 本地多 Agent AI 会话统计与查看工具（纯本地只读�
   agent-lens search <关键词> [--project <名>] [--agent <名>] [--days <天数>]
                                                  基于本地 FTS5 索引全文检索对话正文
   agent-lens index [--force]                     增量同步（或强制重建）本地 FTS5 索引
+  agent-lens worklog [--project <名>] [--days <天数>] [--out <文件>]
+                                                 生成「AI 会话 + Git 提交」联动工作账本素材（Markdown）
   agent-lens detect [--json]                     自动探测本机已安装的所有主流 Agent
   agent-lens stats [--days <天数>] [--agent <名称>] [--json]
                                                  在终端输出统计报告
@@ -111,6 +116,29 @@ async function main() {
       if (m.snippet && m.snippet !== m.title) console.log(`  > ${m.snippet}`);
     }
     console.log('');
+    return;
+  }
+  if (cmd === 'worklog') {
+    const days = opts.days || 7;
+    const data = await scanAll({ sinceDays: days, agentFilter: opts.agent || null });
+    let sessions = data.sessions;
+    if (opts.project) {
+      const pq = opts.project.toLowerCase();
+      sessions = sessions.filter((s) => (s.projectName || '').toLowerCase().includes(pq));
+    }
+    const startDate = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+    const commits = await collectProjectCommits({ sessions, startDate });
+    const digest = await buildWorklogDigest({
+      sessions,
+      commits,
+      periodLabel: `最近 ${days} 天${opts.project ? ` · ${opts.project}` : ''}`,
+    });
+    if (opts.out) {
+      writeFileSync(opts.out, digest, 'utf8');
+      console.log(`已生成工作账本至: ${opts.out} (${sessions.length} 会话 + ${commits.length} Git 提交)`);
+    } else {
+      process.stdout.write(digest);
+    }
     return;
   }
   if (cmd === 'detect') {

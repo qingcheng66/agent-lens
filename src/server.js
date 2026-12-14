@@ -8,6 +8,14 @@ import { syncIndex, searchIndex } from './index-db.js';
 import { REDACT_RULES, DEFAULT_RULE_IDS, redactSessionData } from './redactor.js';
 import { generateHtmlReplay } from './replay.js';
 import { listPrompts, addPrompt, deletePrompt } from './prompts-store.js';
+import {
+  REPORT_TEMPLATES,
+  collectProjectCommits,
+  buildWorklogDigest,
+  getPublicLlmConfig,
+  saveLlmConfig,
+  generateLlmReport,
+} from './worklog.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML_PATH = join(__dirname, '..', 'public', 'index.html');
@@ -140,6 +148,78 @@ export async function startWebServer({ port = 0, noOpen = false } = {}) {
           'Content-Disposition': `attachment; filename="${filename}"`,
         });
         res.end(parts.join('\n'));
+        return;
+      }
+
+      // Git commits for timeline overlay
+      if (req.method === 'GET' && pathname === '/api/git-commits') {
+        const project = url.searchParams.get('project') || null;
+        const startDate = url.searchParams.get('startDate') || null;
+        const endDate = url.searchParams.get('endDate') || null;
+        const commits = await collectProjectCommits({
+          sessions: cache.sessions.filter((s) => !s.isSubagent),
+          project,
+          startDate,
+          endDate,
+        });
+        sendJson(res, 200, { commits });
+        return;
+      }
+
+      // Worklog digest (zero LLM dependency)
+      if (req.method === 'POST' && pathname === '/api/worklog/digest') {
+        const body = await readJsonBody(req);
+        const project = body.project || null;
+        const startDate = body.startDate || null;
+        const endDate = body.endDate || null;
+        const agents = Array.isArray(body.agents) && body.agents.length ? new Set(body.agents) : null;
+
+        let filtered = cache.sessions.filter((s) => !s.isSubagent);
+        if (project) filtered = filtered.filter((s) => s.projectName === project);
+        if (agents) filtered = filtered.filter((s) => agents.has(s.agent));
+        if (startDate) {
+          const startMs = new Date(`${startDate}T00:00:00`).getTime();
+          filtered = filtered.filter((s) => (s.endedAt || s.startedAt || 0) >= startMs);
+        }
+        if (endDate) {
+          const endMs = new Date(`${endDate}T23:59:59.999`).getTime();
+          filtered = filtered.filter((s) => (s.endedAt || s.startedAt || 0) <= endMs);
+        }
+
+        const commits = await collectProjectCommits({ sessions: filtered, project, startDate, endDate });
+        const periodLabel = startDate || endDate ? `${startDate || '起始'} ~ ${endDate || '至今'}` : '全部记录';
+        const digest = await buildWorklogDigest({ sessions: filtered, commits, periodLabel });
+        sendJson(res, 200, {
+          sessionCount: filtered.length,
+          commitCount: commits.length,
+          commits: commits.slice(0, 50),
+          digest,
+          templates: Object.values(REPORT_TEMPLATES).map(({ id, label }) => ({ id, label })),
+        });
+        return;
+      }
+
+      // BYOK / Local Ollama LLM configuration (saved locally with 0600 permissions)
+      if (req.method === 'GET' && pathname === '/api/llm-config') {
+        sendJson(res, 200, { config: getPublicLlmConfig(), templates: Object.values(REPORT_TEMPLATES).map(({ id, label }) => ({ id, label })) });
+        return;
+      }
+      if (req.method === 'POST' && pathname === '/api/llm-config') {
+        const body = await readJsonBody(req);
+        saveLlmConfig(body);
+        sendJson(res, 200, { ok: true, config: getPublicLlmConfig() });
+        return;
+      }
+
+      // Generate weekly report / retro / STAR highlights via user-configured BYOK or Ollama
+      if (req.method === 'POST' && pathname === '/api/worklog/generate') {
+        const body = await readJsonBody(req);
+        const result = await generateLlmReport({
+          digest: String(body.digest || ''),
+          templateId: body.templateId || 'weekly',
+          customConfig: body.config || null,
+        });
+        sendJson(res, 200, result);
         return;
       }
 

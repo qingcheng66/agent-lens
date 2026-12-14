@@ -27,6 +27,6 @@ Agent Lens 的演进目标是从「多 Agent 会话统计看板」成长为「�
 - [x] 高返工 / 连续纠偏会话识别与长对话上下文膨胀诊断
 - [x] 阅读器一键收藏优质提问至本地 Prompt 模板库（支持标签检索复用）
 
-## v0.5 — Git 联动工作账本 & 智能周报引擎
-- [ ] 自动关联项目本地 `git log`，在时间轴上对齐「AI 会话」与「Git Commit」
-- [ ] 接入可选 BYOK（OpenAI 兼容接口 / Claude / Gemini / 本地 Ollama），按「项目 × 周期」生成周报、复盘与简历素材
+## v0.5 — Git 联动工作账本 & 智能周报引擎（已完成）
+- [x] 自动关联项目本地 `git log`，在时间轴上对齐「AI 会话」与「Git Commit」
+- [x] 接入可选 BYOK（OpenAI 兼容接口 / Claude / Gemini / 本地 Ollama），按「项目 × 周期」生成周报、复盘与简历素材
