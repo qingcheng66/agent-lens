@@ -1,5 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { scanAll, readSessionDetail, sessionToMarkdown } from './scanner.js';
+import { redactSessionData } from './redactor.js';
+import { generateHtmlReplay } from './replay.js';
 import { formatNumber } from './utils.js';
 
 const C = {
@@ -170,8 +172,8 @@ export async function runListCommand(opts = {}) {
   console.log('');
 }
 
-export async function runExportCommand(sessionId, outFile) {
-  const data = await scanAll();
+export async function runExportCommand(sessionId, opts = {}) {
+  const data = await scanAll({ includeSubagents: true });
   const target = data.sessions.find((s) => s.id === sessionId || s.id.endsWith(sessionId));
   if (!target) {
     console.error(`未找到会话 ID: ${sessionId}`);
@@ -179,11 +181,25 @@ export async function runExportCommand(sessionId, outFile) {
     return;
   }
   const { messages } = await readSessionDetail(target);
-  const md = sessionToMarkdown(target, messages);
-  if (outFile) {
-    writeFileSync(outFile, md, 'utf8');
-    console.log(`已导出 Markdown 至: ${outFile} (${messages.length} 条消息)`);
+  let outSession = target;
+  let outMessages = messages;
+  let report = null;
+  if (opts.redact) {
+    const red = redactSessionData(target, messages);
+    outSession = red.session;
+    outMessages = red.messages;
+    report = red.report;
+  }
+  const format = opts.format === 'html' ? 'html' : 'md';
+  const content = format === 'html'
+    ? generateHtmlReplay(outSession, outMessages, report)
+    : sessionToMarkdown(outSession, outMessages);
+
+  if (opts.out) {
+    writeFileSync(opts.out, content, 'utf8');
+    const redNote = report ? `，已脱敏 ${report.totalHits} 处敏感信息` : '';
+    console.log(`已导出 ${format.toUpperCase()} 至: ${opts.out} (${outMessages.length} 条消息${redNote})`);
   } else {
-    process.stdout.write(md);
+    process.stdout.write(content);
   }
 }

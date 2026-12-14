@@ -490,6 +490,47 @@
       box-shadow: var(--shadow-pop); opacity: 0; transform: translateY(8px); transition: all 0.18s; pointer-events: none;
     }
     .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Safe Export & Redaction Preview Modal */
+    .modal-mask {
+      display: none; position: fixed; inset: 0; z-index: 250;
+      background: rgba(20, 19, 17, 0.45); backdrop-filter: blur(3px);
+      align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-mask.open { display: flex; }
+    .modal-box {
+      width: 100%; max-width: 560px; max-height: 85vh;
+      background: var(--bg-surface); border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg); box-shadow: var(--shadow-pop);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal-head {
+      padding: 14px 18px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-body { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+    .modal-foot {
+      padding: 12px 18px; border-top: 1px solid var(--border); background: var(--bg-surface-2);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px;
+    }
+    .rule-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    @media (max-width: 520px) { .rule-grid { grid-template-columns: 1fr; } }
+    .rule-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 10px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border); background: var(--bg-surface-2);
+      font-size: 12px; cursor: pointer;
+    }
+    .rule-item input { accent-color: var(--accent); }
+    .rule-hits { font-family: var(--font-mono); font-size: 11px; color: var(--accent); font-weight: 600; }
+    .sample-box {
+      max-height: 170px; overflow-y: auto; border: 1px solid var(--border);
+      border-radius: var(--radius-sm); background: var(--bg-canvas); padding: 8px 10px;
+      display: flex; flex-direction: column; gap: 5px; font-family: var(--font-mono); font-size: 11.5px;
+    }
+    .sample-row { display: flex; align-items: center; gap: 6px; overflow: hidden; }
+    .sample-before { color: var(--text-muted); text-decoration: line-through; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sample-after { color: var(--emerald); font-weight: 600; white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -750,6 +791,34 @@
   </div>
 
   <div class="toast" id="toast"></div>
+
+  <!-- Safe Export & Redaction Preview Modal -->
+  <div class="modal-mask" id="exportModal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <div style="font-size:14.5px;font-weight:650">安全导出与本地隐私脱敏</div>
+          <div id="redactSummary" style="font-size:12px;color:var(--text-muted);margin-top:2px">正在扫描敏感信息...</div>
+        </div>
+        <button class="icon-btn" id="closeExportModalBtn" title="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div>
+          <div style="font-size:11.5px;font-weight:600;color:var(--text-muted);margin-bottom:6px">脱敏规则（仅影响导出文件，不修改本地原会话）</div>
+          <div class="rule-grid" id="redactRuleGrid"></div>
+        </div>
+        <div>
+          <div style="font-size:11.5px;font-weight:600;color:var(--text-muted);margin-bottom:6px">脱敏前后样本对照</div>
+          <div class="sample-box" id="redactSamples"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <a class="btn" id="dlRawMdBtn" download style="margin-right:auto">导出原始 MD</a>
+        <a class="btn" id="dlSafeMdBtn" download>导出脱敏 MD</a>
+        <a class="btn primary" id="dlSafeHtmlBtn" download>导出脱敏 HTML 回放</a>
+      </div>
+    </div>
+  </div>
 
   <script>
     const PAGE_SIZE = 30;
@@ -1369,7 +1438,7 @@
                 </div>` : ''}
               <button class="btn" id="prevSessBtn" ${prevId ? '' : 'disabled'} style="height:26px;padding:0 8px" title="上一条 (↑)">↑</button>
               <button class="btn" id="nextSessBtn" ${nextId ? '' : 'disabled'} style="height:26px;padding:0 8px" title="下一条 (↓)">↓</button>
-              <a class="btn primary" href="/api/session/${encodeURIComponent(session.id)}?format=md" download style="height:26px;padding:0 10px">导出 MD</a>
+              <button class="btn primary" id="openSafeExportBtn" style="height:26px;padding:0 10px">安全导出 / 回放</button>
             </div>
           </div>
 
@@ -1415,6 +1484,7 @@
 
       if (prevId) document.getElementById('prevSessBtn').onclick = () => selectSession(prevId);
       if (nextId) document.getElementById('nextSessBtn').onclick = () => selectSession(nextId);
+      document.getElementById('openSafeExportBtn').onclick = () => openSafeExportModal(session.id);
       const outBtn = document.getElementById('outlineBtn');
       const outPop = document.getElementById('outlinePop');
       if (outBtn && outPop) {
@@ -1442,6 +1512,72 @@
         el.onclick = () => { document.getElementById(`tbody-${el.dataset.exp}`)?.classList.remove('collapsed'); el.remove(); };
       });
     }
+
+    let exportState = {
+      sessionId: null,
+      rules: ['secrets', 'jwt', 'credentials', 'paths', 'emails', 'phones', 'ips'],
+      ruleDefs: [],
+    };
+
+    async function refreshRedactPreview() {
+      if (!exportState.sessionId) return;
+      document.getElementById('redactSummary').textContent = '正在扫描敏感信息...';
+      const res = await fetch('/api/redact-preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: exportState.sessionId, rules: exportState.rules }),
+      });
+      const data = await res.json();
+      exportState.ruleDefs = data.rules || [];
+      const rep = data.report || { totalHits: 0, byRule: {}, samples: [] };
+
+      document.getElementById('redactSummary').textContent = rep.totalHits > 0
+        ? `检测到 ${rep.totalHits} 处潜在敏感信息，将在导出时自动替换`
+        : '未检测到常见密钥、邮箱、手机号或本机路径，可安心分享';
+
+      document.getElementById('redactRuleGrid').innerHTML = exportState.ruleDefs.map((r) => {
+        const checked = exportState.rules.includes(r.id);
+        const hits = rep.byRule[r.id] || 0;
+        return `<label class="rule-item" title="${esc(r.description)}">
+          <span style="display:flex;align-items:center;gap:6px">
+            <input type="checkbox" data-redact-rule="${esc(r.id)}" ${checked ? 'checked' : ''} />
+            <span>${esc(r.label)}</span>
+          </span>
+          <span class="rule-hits">${hits > 0 ? hits + ' 处' : ''}</span>
+        </label>`;
+      }).join('');
+
+      document.getElementById('redactRuleGrid').querySelectorAll('[data-redact-rule]').forEach((cb) => {
+        cb.onchange = () => {
+          const id = cb.dataset.redactRule;
+          if (cb.checked && !exportState.rules.includes(id)) exportState.rules.push(id);
+          if (!cb.checked) exportState.rules = exportState.rules.filter((x) => x !== id);
+          refreshRedactPreview();
+        };
+      });
+
+      const sampleEl = document.getElementById('redactSamples');
+      sampleEl.innerHTML = rep.samples.length
+        ? rep.samples.map((s) => `<div class="sample-row"><span class="sample-before">${esc(s.before)}</span><span>→</span><span class="sample-after">${esc(s.after)}</span></div>`).join('')
+        : '<div style="color:var(--text-muted);text-align:center;padding:12px">当前规则下无命中项</div>';
+
+      const base = '/api/session/' + encodeURIComponent(exportState.sessionId);
+      const qRules = encodeURIComponent(exportState.rules.join(','));
+      document.getElementById('dlRawMdBtn').href = `${base}?format=md`;
+      document.getElementById('dlSafeMdBtn').href = `${base}?format=md&redact=1&rules=${qRules}`;
+      document.getElementById('dlSafeHtmlBtn').href = `${base}?format=html&redact=1&rules=${qRules}`;
+    }
+
+    function openSafeExportModal(sessionId) {
+      exportState.sessionId = sessionId;
+      document.getElementById('exportModal').classList.add('open');
+      refreshRedactPreview();
+    }
+
+    document.getElementById('closeExportModalBtn').onclick = () => document.getElementById('exportModal').classList.remove('open');
+    document.getElementById('exportModal').onclick = (e) => {
+      if (e.target.id === 'exportModal') e.target.classList.remove('open');
+    };
 
     async function runFulltextSearch() {
       const q = state.query.trim();

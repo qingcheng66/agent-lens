@@ -43,7 +43,14 @@ node ./bin/agent-lens.js detect    # 自动探测本机已安装的所有 Agent
 node ./bin/agent-lens.js stats     # 终端查看全景统计报告（支持 --days 7 / --agent claude-code）
 node ./bin/agent-lens.js list -q "关键词"
 node ./bin/agent-lens.js export <session-id> -o session.md
+node ./bin/agent-lens.js export <session-id> --redact --format html -o replay.html
 ```
+
+## 本地隐私脱敏与单文件 HTML 协作回放（v0.3）
+
+在 Web 端会话阅读器点击 **「安全导出 / 回放」** 或使用 CLI `--redact` 参数，即可在纯本地完成 7 类敏感信息扫描与替换（API Key/私钥/Token、JWT、高熵密码赋值、本机用户路径、邮箱、手机号、内网 IP）：
+- 导出前支持逐项开关规则并实时查看**脱敏前后对照样本**；
+- 支持一键导出**单文件离线 HTML 协作回放页**（零外链、自带暖纸主题、页内搜索、仅看提问与逐轮回放模式），可直接发给同事或挂在个人博客。
 
 ## 作为跨 Agent 共享记忆 MCP Server 接入（v0.2）
 

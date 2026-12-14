@@ -19,7 +19,8 @@ Agent Lens — 本地多 Agent AI 会话统计与查看工具（纯本地只读�
                                                  在终端输出统计报告
   agent-lens list [--days <天数>] [--agent <名称>] [--query <关键词>] [--limit <数量>]
                                                  列出最近的本地会话
-  agent-lens export <session-id> [--out <文件>]  将指定会话导出为 Markdown
+  agent-lens export <session-id> [--redact] [--format md|html] [--out <文件>]
+                                                 导出会话为 Markdown 或单文件 HTML 协作回放（支持本地隐私脱敏）
   agent-lens help                                显示帮助
 
 内置支持 17 个主流 Agent（自动探测），并支持 ~/.agent-lens.json 自定义扩展。
@@ -43,6 +44,10 @@ function parseFlags(argv) {
       opts.port = Number(argv[++i]);
     } else if ((a === '--out' || a === '-o') && argv[i + 1]) {
       opts.out = argv[++i];
+    } else if (a === '--format' && argv[i + 1]) {
+      opts.format = argv[++i];
+    } else if (a === '--redact') {
+      opts.redact = true;
     } else if (a === '--project' && argv[i + 1]) {
       opts.project = argv[++i];
     } else if (a === '--force') {
@@ -127,7 +132,7 @@ async function main() {
       process.exitCode = 2;
       return;
     }
-    await runExportCommand(id, opts.out);
+    await runExportCommand(id, opts);
     return;
   }
   if (cmd === 'web') {

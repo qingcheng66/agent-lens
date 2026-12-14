@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { scanAll, readSessionDetail, sessionToMarkdown } from './scanner.js';
 import { syncIndex, searchIndex } from './index-db.js';
+import { REDACT_RULES, DEFAULT_RULE_IDS, redactSessionData } from './redactor.js';
+import { generateHtmlReplay } from './replay.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML_PATH = join(__dirname, '..', 'public', 'index.html');
@@ -105,6 +107,8 @@ export async function startWebServer({ port = 0, noOpen = false } = {}) {
       if (req.method === 'POST' && pathname === '/api/export-batch') {
         const body = await readJsonBody(req);
         const ids = Array.isArray(body.ids) ? body.ids.slice(0, 50) : [];
+        const doRedact = Boolean(body.redact);
+        const rules = Array.isArray(body.rules) ? body.rules : DEFAULT_RULE_IDS;
         const selected = ids
           .map((id) => cache.sessions.find((s) => s.id === id))
           .filter(Boolean);
@@ -113,7 +117,7 @@ export async function startWebServer({ port = 0, noOpen = false } = {}) {
           return;
         }
         const parts = [
-          `# Agent Lens 批量会话归档 (${selected.length} 条)`,
+          `# Agent Lens 批量会话归档 (${selected.length} 条${doRedact ? ' · 已脱敏' : ''})`,
           '',
           `> 导出时间：${new Date().toLocaleString('zh-CN', { hour12: false })}`,
           '',
@@ -122,14 +126,34 @@ export async function startWebServer({ port = 0, noOpen = false } = {}) {
         ];
         for (const s of selected) {
           const { messages } = await readSessionDetail(s);
-          parts.push(sessionToMarkdown(s, messages), '\n\n');
+          if (doRedact) {
+            const red = redactSessionData(s, messages, rules);
+            parts.push(sessionToMarkdown(red.session, red.messages), '\n\n');
+          } else {
+            parts.push(sessionToMarkdown(s, messages), '\n\n');
+          }
         }
-        const filename = `agent-lens-archive-${selected.length}.md`;
+        const filename = `agent-lens-archive-${selected.length}${doRedact ? '-safe' : ''}.md`;
         res.writeHead(200, {
           'Content-Type': 'text/markdown; charset=utf-8',
           'Content-Disposition': `attachment; filename="${filename}"`,
         });
         res.end(parts.join('\n'));
+        return;
+      }
+
+      // Redaction rules & live preview diff report
+      if (req.method === 'POST' && pathname === '/api/redact-preview') {
+        const body = await readJsonBody(req);
+        const session = cache.sessions.find((s) => s.id === body.sessionId);
+        if (!session) {
+          sendJson(res, 404, { error: 'Session not found' });
+          return;
+        }
+        const rules = Array.isArray(body.rules) ? body.rules : DEFAULT_RULE_IDS;
+        const { messages } = await readSessionDetail(session);
+        const { report } = redactSessionData(session, messages, rules);
+        sendJson(res, 200, { rules: REDACT_RULES, report });
         return;
       }
 
@@ -141,9 +165,34 @@ export async function startWebServer({ port = 0, noOpen = false } = {}) {
           return;
         }
         const detail = await readSessionDetail(session);
-        if (url.searchParams.get('format') === 'md') {
-          const md = sessionToMarkdown(session, detail.messages);
-          const safeFile = `${session.agent}-${session.id.slice(-8)}.md`;
+        const format = url.searchParams.get('format');
+        const doRedact = url.searchParams.get('redact') === '1';
+        const rulesParam = url.searchParams.get('rules');
+        const rules = rulesParam ? rulesParam.split(',').filter(Boolean) : DEFAULT_RULE_IDS;
+
+        if (format === 'md' || format === 'html') {
+          let exportSession = session;
+          let exportMessages = detail.messages;
+          let report = null;
+          if (doRedact) {
+            const red = redactSessionData(session, detail.messages, rules);
+            exportSession = red.session;
+            exportMessages = red.messages;
+            report = red.report;
+          }
+          const suffix = doRedact ? '-safe' : '';
+          if (format === 'html') {
+            const html = generateHtmlReplay(exportSession, exportMessages, report);
+            const safeFile = `${session.agent}-${session.id.slice(-8)}${suffix}-replay.html`;
+            res.writeHead(200, {
+              'Content-Type': 'text/html; charset=utf-8',
+              'Content-Disposition': `attachment; filename="${safeFile}"`,
+            });
+            res.end(html);
+            return;
+          }
+          const md = sessionToMarkdown(exportSession, exportMessages);
+          const safeFile = `${session.agent}-${session.id.slice(-8)}${suffix}.md`;
           res.writeHead(200, {
             'Content-Type': 'text/markdown; charset=utf-8',
             'Content-Disposition': `attachment; filename="${safeFile}"`,
