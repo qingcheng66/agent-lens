@@ -531,6 +531,40 @@
     .sample-row { display: flex; align-items: center; gap: 6px; overflow: hidden; }
     .sample-before { color: var(--text-muted); text-decoration: line-through; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sample-after { color: var(--emerald); font-weight: 600; white-space: nowrap; }
+
+    /* Efficiency & Prompt Library Views */
+    .eff-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+    @media (max-width: 720px) { .eff-grid { grid-template-columns: 1fr; } }
+    .eff-card { padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--bg-surface-2); }
+    .eff-label { font-size: 11px; color: var(--text-muted); }
+    .eff-num { font-size: 19px; font-weight: 650; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .heavy-list { display: flex; flex-direction: column; gap: 5px; }
+    .heavy-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 7px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+      background: var(--bg-canvas); cursor: pointer; font-size: 12px;
+    }
+    .heavy-row:hover { border-color: var(--accent); background: var(--bg-surface-2); }
+
+    .prompt-wrap { max-width: 900px; margin: 0 auto; padding: 22px 24px 48px; display: flex; flex-direction: column; gap: 14px; }
+    .prompt-card {
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .prompt-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .prompt-title { font-size: 13.5px; font-weight: 650; }
+    .prompt-body {
+      font-size: 12.5px; color: var(--text-secondary); white-space: pre-wrap; word-break: break-word;
+      background: var(--bg-surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 10px 12px; max-height: 220px; overflow-y: auto; line-height: 1.6;
+    }
+    .prompt-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 11px; color: var(--text-muted); }
+    .ptag { background: var(--accent-subtle); color: var(--accent); padding: 1px 7px; border-radius: 99px; font-weight: 500; }
+    .form-input, .form-textarea {
+      width: 100%; border: 1px solid var(--border); background: var(--bg-surface-2);
+      border-radius: var(--radius-sm); padding: 7px 10px; font-size: 12.5px; outline: none;
+    }
+    .form-input:focus, .form-textarea:focus { border-color: var(--accent); background: var(--bg-surface); }
   </style>
 </head>
 <body>
@@ -538,6 +572,7 @@
     <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
     <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
     <symbol id="i-sliders" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="var(--bg-surface)"/><circle cx="15" cy="12" r="2" fill="var(--bg-surface)"/><circle cx="10" cy="18" r="2" fill="var(--bg-surface)"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></symbol>
@@ -576,6 +611,10 @@
           <button class="sb-item" data-view="explorer">
             <span class="sb-item-left"><svg class="icon"><use href="#i-inbox"/></svg><span>会话查阅</span></span>
             <span class="sb-num" id="navSessionCount">0</span>
+          </button>
+          <button class="sb-item" data-view="prompts">
+            <span class="sb-item-left"><svg class="icon"><use href="#i-bookmark"/></svg><span>Prompt 库</span></span>
+            <span class="sb-num" id="navPromptCount">0</span>
           </button>
         </nav>
 
@@ -684,6 +723,7 @@
                   <button class="seg-btn active" data-chart-tab="heatmap">热力矩阵</button>
                   <button class="seg-btn" data-chart-tab="daily">近 30 日</button>
                   <button class="seg-btn" data-chart-tab="hourly">24 小时节律</button>
+                  <button class="seg-btn" data-chart-tab="efficiency">效率与成本</button>
                 </div>
               </div>
 
@@ -711,6 +751,12 @@
               <div id="chart-hourly" style="display:none">
                 <div class="vbars" id="hourBars"></div>
                 <div class="vaxis"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
+              </div>
+
+              <div id="chart-efficiency" style="display:none">
+                <div class="eff-grid" id="effTierGrid"></div>
+                <div style="font-size:11.5px;font-weight:600;color:var(--text-muted);margin-bottom:6px">超长拉锯 / 高上下文会话预警（点击直达复盘）</div>
+                <div class="heavy-list" id="heavySessionList"></div>
               </div>
             </div>
 
@@ -784,6 +830,31 @@
                 <div style="font-size:12px">支持 ↑ / ↓ 键快速切换 · 目录跳轮 · Markdown 归档导出</div>
               </div>
             </div>
+          </div>
+        </section>
+
+        <!-- View 4: Personal Prompt Library -->
+        <section class="view-pane" id="view-prompts">
+          <div class="prompt-wrap">
+            <div class="panel">
+              <div class="panel-head" style="margin-bottom:10px">
+                <span class="panel-title">个人 Prompt 资产库</span>
+                <button class="btn primary" id="toggleNewPromptBtn">+ 新建模板</button>
+              </div>
+              <div id="newPromptForm" style="display:none;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid var(--border)">
+                <input class="form-input" id="npTitle" placeholder="模板标题（例如：后端缺陷排查标准提示词）" />
+                <input class="form-input" id="npTags" placeholder="标签（用空格或逗号分隔，例如：Debug 后端 周报）" />
+                <textarea class="form-textarea" id="npContent" rows="4" placeholder="粘贴或输入你的高质量 Prompt 内容..."></textarea>
+                <div style="display:flex;justify-content:flex-end;gap:8px">
+                  <button class="btn" id="cancelNewPromptBtn">取消</button>
+                  <button class="btn primary" id="saveNewPromptBtn">保存到本地库</button>
+                </div>
+              </div>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:4px">
+                数据保存在本地 <span class="mono">~/.agent-lens/prompts.json</span>；你也可以在「会话查阅」任意用户提问右上角点击「收藏」一键入库。
+              </div>
+            </div>
+            <div id="promptListContainer" style="display:flex;flex-direction:column;gap:12px"></div>
           </div>
         </section>
       </main>
@@ -866,6 +937,7 @@
       checkedIds: new Set(),
       activeSessionId: null,
       activeDetail: null,
+      prompts: [],
       readerQuery: '',
       readerRole: 'all',
       collapseLong: true,
@@ -1094,6 +1166,8 @@
         if (!state.activeSessionId && filtered.length > 0) selectSession(filtered[0].id);
       } else if (v === 'timeline') {
         renderTimeline(filtered);
+      } else if (v === 'prompts') {
+        renderPrompts();
       }
     }
 
@@ -1190,12 +1264,32 @@
 
     function renderOverview(filtered) {
       const st = aggregate(filtered);
+      const estCost = filtered.reduce((acc, s) => acc + Number(s.estimatedCostUsd || 0), 0);
       document.getElementById('kpiStrip').innerHTML = [
         { label: '会话数', val: st.totalSessions, sub: `活跃 ${st.activeDays} 天` },
         { label: '消息总数', val: fmtNum(st.totalMessages), sub: `提问 ${fmtNum(st.totalTurns)} 轮` },
-        { label: 'Token 用量', val: fmtNum(st.totalTokens), sub: `输入 ${fmtNum(st.inTok)} · 输出 ${fmtNum(st.outTok)}` },
+        { label: 'Token 与估算成本', val: fmtNum(st.totalTokens), sub: `参考估算 ~$${estCost.toFixed(2)} USD` },
         { label: '涉及项目', val: st.projects.length, sub: `覆盖 ${st.agents.length} 个工具` },
       ].map((m) => `<div class="metric-cell"><div class="metric-label">${m.label}</div><div class="metric-val">${m.val}</div><div class="metric-sub">${m.sub}</div></div>`).join('');
+
+      // Efficiency & Cost Diagnostics Tab
+      const focused = filtered.filter((s) => s.efficiencyTier === 'focused').length;
+      const moderate = filtered.filter((s) => s.efficiencyTier === 'moderate').length;
+      const heavy = filtered.filter((s) => s.efficiencyTier === 'heavy');
+      const avgTurns = filtered.length ? (st.totalTurns / filtered.length).toFixed(1) : '0';
+      document.getElementById('effTierGrid').innerHTML = [
+        { label: '高效聚焦 (≤12轮)', num: `${focused} 条`, sub: `占 ${filtered.length ? Math.round((focused / filtered.length) * 100) : 0}% · 平均 ${avgTurns} 轮/会话` },
+        { label: '常规迭代 (12~30轮)', num: `${moderate} 条`, sub: `估算总计 ~$${estCost.toFixed(2)} USD` },
+        { label: '超长拉锯 (>30轮)', num: `${heavy.length} 条`, sub: '建议适时 /compact 或开新会话' },
+      ].map((c) => `<div class="eff-card"><div class="eff-label">${c.label}</div><div class="eff-num">${c.num}</div><div style="font-size:11px;color:var(--text-muted);margin-top:2px">${c.sub}</div></div>`).join('');
+
+      const topHeavy = [...heavy].sort((a, b) => (b.messageCount || 0) - (a.messageCount || 0)).slice(0, 6);
+      document.getElementById('heavySessionList').innerHTML = topHeavy.length
+        ? topHeavy.map((s) => `<div class="heavy-row" data-eff-open="${esc(s.id)}">
+            <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><strong>${esc(s.agentName)}</strong> · ${esc(s.projectName)} · ${esc(s.title)}</span>
+            <span class="mono" style="color:var(--accent);flex-shrink:0">${s.userTurns}轮 / ${s.messageCount}条 · ~$${Number(s.estimatedCostUsd || 0).toFixed(2)}</span>
+          </div>`).join('')
+        : '<div style="font-size:12px;color:var(--text-muted);padding:10px 0">当前筛选范围内没有超长拉锯会话，协作节奏很健康</div>';
 
       // Heatmap
       const weeks = 24;
@@ -1471,6 +1565,7 @@
                   <span class="role-tag">${m.role === 'user' ? '提问' : '回复'}</span>
                   <div style="display:flex;align-items:center;gap:8px">
                     <span class="mono">${m.timestamp ? fmtShortTime(m.timestamp) : `#${m.origIdx + 1}`}</span>
+                    ${m.role === 'user' ? `<button class="copy-mini" data-save-prompt="${i}">收藏</button>` : ''}
                     <button class="copy-mini" data-copy-msg="${i}">复制</button>
                   </div>
                 </div>
@@ -1507,6 +1602,20 @@
       document.getElementById('collapseToggleBtn').onclick = () => { state.collapseLong = !state.collapseLong; renderDetail(); };
       col.querySelectorAll('[data-copy]').forEach((el) => { el.onclick = () => copyText(decodeURIComponent(el.dataset.copy), '路径已复制'); });
       col.querySelectorAll('[data-copy-msg]').forEach((el) => { el.onclick = () => copyText(shown[Number(el.dataset.copyMsg)]?.text || '', '消息已复制'); });
+      col.querySelectorAll('[data-save-prompt]').forEach((el) => {
+        el.onclick = async () => {
+          const msg = shown[Number(el.dataset.savePrompt)];
+          if (!msg?.text) return;
+          await savePromptItem({
+            title: msg.text.replace(/\s+/g, ' ').trim().slice(0, 46),
+            content: msg.text,
+            tags: [session.projectName, session.agentName].filter(Boolean),
+            sourceAgent: session.agentName,
+            sourceProject: session.projectName,
+            sourceSessionId: session.id,
+          });
+        };
+      });
       col.querySelectorAll('[data-copy-code]').forEach((el) => { el.onclick = () => copyText(decodeURIComponent(el.dataset.copyCode), '代码已复制'); });
       col.querySelectorAll('[data-exp]').forEach((el) => {
         el.onclick = () => { document.getElementById(`tbody-${el.dataset.exp}`)?.classList.remove('collapsed'); el.remove(); };
@@ -1626,12 +1735,83 @@
       renderOverview(filtered);
       if (state.view === 'timeline') renderTimeline(filtered);
       if (state.view === 'explorer') renderExplorer(filtered);
+      if (state.view === 'prompts') renderPrompts();
+    }
+
+    async function loadPrompts() {
+      try {
+        const res = await fetch('/api/prompts');
+        const data = await res.json();
+        state.prompts = data.prompts || [];
+        document.getElementById('navPromptCount').textContent = state.prompts.length;
+        if (state.view === 'prompts') renderPrompts();
+      } catch {}
+    }
+
+    async function savePromptItem(payload) {
+      const res = await fetch('/api/prompts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) { showToast('收藏失败'); return; }
+      await loadPrompts();
+      showToast('已收藏到 Prompt 库');
+    }
+
+    async function removePromptItem(id) {
+      await fetch('/api/prompts/' + encodeURIComponent(id), { method: 'DELETE' });
+      await loadPrompts();
+      showToast('已删除模板');
+    }
+
+    function renderPrompts() {
+      const container = document.getElementById('promptListContainer');
+      let list = state.prompts || [];
+      if (state.query) {
+        const q = state.query.toLowerCase();
+        list = list.filter((p) =>
+          (p.title || '').toLowerCase().includes(q) ||
+          (p.content || '').toLowerCase().includes(q) ||
+          (p.tags || []).some((t) => t.toLowerCase().includes(q))
+        );
+      }
+      if (!list.length) {
+        container.innerHTML = '<div class="empty-state">暂无收藏的 Prompt 模板 — 点击右上角「+ 新建模板」，或在「会话查阅」任意用户提问右上角点击「收藏」</div>';
+        return;
+      }
+      container.innerHTML = list.map((p) => `
+        <div class="prompt-card">
+          <div class="prompt-head">
+            <div class="prompt-title">${esc(p.title)}</div>
+            <div style="display:flex;gap:6px">
+              <button class="btn" data-cp-prm="${esc(p.id)}" style="height:26px;padding:0 9px">复制内容</button>
+              <button class="btn" data-del-prm="${esc(p.id)}" style="height:26px;padding:0 9px;color:var(--text-muted)">删除</button>
+            </div>
+          </div>
+          <div class="prompt-body">${esc(p.content)}</div>
+          <div class="prompt-tags">
+            ${(p.tags || []).map((t) => `<span class="ptag">${esc(t)}</span>`).join('')}
+            <span style="margin-left:auto">${fmtFullTime(p.createdAt)}</span>
+          </div>
+        </div>`).join('');
+
+      container.querySelectorAll('[data-cp-prm]').forEach((b) => {
+        b.onclick = () => {
+          const item = state.prompts.find((x) => x.id === b.dataset.cpPrm);
+          if (item) copyText(item.content, 'Prompt 已复制');
+        };
+      });
+      container.querySelectorAll('[data-del-prm]').forEach((b) => {
+        b.onclick = () => removePromptItem(b.dataset.delPrm);
+      });
     }
 
     async function loadData(refresh = false) {
       const res = await fetch('/api/overview' + (refresh ? '?refresh=1' : ''));
       state.raw = await res.json();
       onFilterChange();
+      loadPrompts();
       if (refresh) showToast('已刷新本地数据');
     }
 
@@ -1669,8 +1849,29 @@
         document.getElementById('chart-heatmap').style.display = tab === 'heatmap' ? 'block' : 'none';
         document.getElementById('chart-daily').style.display = tab === 'daily' ? 'block' : 'none';
         document.getElementById('chart-hourly').style.display = tab === 'hourly' ? 'block' : 'none';
+        document.getElementById('chart-efficiency').style.display = tab === 'efficiency' ? 'block' : 'none';
       };
     });
+    document.getElementById('toggleNewPromptBtn').onclick = () => {
+      const f = document.getElementById('newPromptForm');
+      f.style.display = f.style.display === 'none' ? 'flex' : 'none';
+    };
+    document.getElementById('cancelNewPromptBtn').onclick = () => {
+      document.getElementById('newPromptForm').style.display = 'none';
+    };
+    document.getElementById('saveNewPromptBtn').onclick = async () => {
+      const content = document.getElementById('npContent').value.trim();
+      if (!content) { showToast('请输入 Prompt 内容'); return; }
+      await savePromptItem({
+        title: document.getElementById('npTitle').value.trim(),
+        tags: document.getElementById('npTags').value.trim(),
+        content,
+      });
+      document.getElementById('npTitle').value = '';
+      document.getElementById('npTags').value = '';
+      document.getElementById('npContent').value = '';
+      document.getElementById('newPromptForm').style.display = 'none';
+    };
     document.getElementById('toggleProbeBtn').onclick = (e) => {
       const grid = document.getElementById('probeGrid');
       const open = grid.classList.toggle('open');
@@ -1742,6 +1943,8 @@
 
     // Cross-Filtering Clicks
     document.getElementById('view-overview').onclick = (e) => {
+      const eff = e.target.closest('[data-eff-open]');
+      if (eff) { setView('explorer'); selectSession(eff.dataset.effOpen); return; }
       const ag = e.target.closest('[data-jump-agent]');
       if (ag) { state.selectedAgents.clear(); state.selectedAgents.add(ag.dataset.jumpAgent); onFilterChange(); setView('explorer'); return; }
       const pj = e.target.closest('[data-jump-project]');

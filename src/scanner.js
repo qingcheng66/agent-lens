@@ -1,4 +1,5 @@
 import { getAllAdapters } from './registry.js';
+import { estimateSessionCostUsd, classifyEfficiency, computeEfficiencySummary } from './analytics.js';
 import { localDateKey } from './utils.js';
 
 export async function scanAll({ sinceDays = null, agentFilter = null, includeSubagents = false } = {}) {
@@ -39,7 +40,9 @@ export async function scanAll({ sinceDays = null, agentFilter = null, includeSub
       }
       const activityMs = s.endedAt || s.startedAt || 0;
       if (cutoffMs && activityMs < cutoffMs) continue;
-      allSessions.push(s);
+      const estimatedCostUsd = estimateSessionCostUsd(s);
+      const eff = classifyEfficiency(s);
+      allSessions.push({ ...s, estimatedCostUsd, efficiencyTier: eff.tier });
     }
   }
 
@@ -154,6 +157,8 @@ function computeStats(sessions, sourceResults) {
     .sort((a, b) => b.sessions - a.sessions);
   const daily = [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
 
+  const efficiency = computeEfficiencySummary(sessions);
+
   return {
     totalSessions: sessions.length,
     totalMessages,
@@ -161,6 +166,8 @@ function computeStats(sessions, sourceResults) {
     totalInputTokens,
     totalOutputTokens,
     totalTokens: totalInputTokens + totalOutputTokens,
+    estimatedCostUsd: efficiency.totalCostUsd,
+    efficiency,
     totalSizeBytes,
     activeDays: daily.length,
     agents,

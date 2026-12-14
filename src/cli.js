@@ -47,8 +47,15 @@ export async function runStatsCommand(opts = {}) {
     `总消息: ${C.bold}${formatNumber(stats.totalMessages)}${C.reset}    ` +
     `用户轮次: ${C.bold}${formatNumber(stats.totalUserTurns)}${C.reset}    ` +
     `活跃天数: ${C.bold}${stats.activeDays}${C.reset}    ` +
-    `已记录 Tokens: ${C.bold}${formatNumber(stats.totalTokens)}${C.reset}`
+    `Tokens: ${C.bold}${formatNumber(stats.totalTokens)}${C.reset}    ` +
+    `估算成本: ${C.bold}${C.yellow}~$${(stats.estimatedCostUsd || 0).toFixed(2)}${C.reset}`
   );
+  if (stats.efficiency) {
+    const t = stats.efficiency.tiers;
+    console.log(
+      `  ${C.dim}效率分布: 高效聚焦 ${t.focused} · 常规迭代 ${t.moderate} · 超长拉锯 ${t.heavy} (平均 ${stats.efficiency.avgTurnsPerSession} 轮/会话)${C.reset}`
+    );
+  }
   console.log(`${C.dim}${'─'.repeat(72)}${C.reset}\n`);
 
   // Agent breakdown

@@ -7,6 +7,7 @@ import { scanAll, readSessionDetail, sessionToMarkdown } from './scanner.js';
 import { syncIndex, searchIndex } from './index-db.js';
 import { REDACT_RULES, DEFAULT_RULE_IDS, redactSessionData } from './redactor.js';
 import { generateHtmlReplay } from './replay.js';
+import { listPrompts, addPrompt, deletePrompt } from './prompts-store.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML_PATH = join(__dirname, '..', 'public', 'index.html');
@@ -139,6 +140,24 @@ export async function startWebServer({ port = 0, noOpen = false } = {}) {
           'Content-Disposition': `attachment; filename="${filename}"`,
         });
         res.end(parts.join('\n'));
+        return;
+      }
+
+      // Prompt library CRUD
+      if (req.method === 'GET' && pathname === '/api/prompts') {
+        sendJson(res, 200, { prompts: listPrompts() });
+        return;
+      }
+      if (req.method === 'POST' && pathname === '/api/prompts') {
+        const body = await readJsonBody(req);
+        const item = addPrompt(body);
+        sendJson(res, 201, { prompt: item });
+        return;
+      }
+      if (req.method === 'DELETE' && pathname.startsWith('/api/prompts/')) {
+        const id = decodeURIComponent(pathname.slice('/api/prompts/'.length));
+        const ok = deletePrompt(id);
+        sendJson(res, ok ? 200 : 404, { ok });
         return;
       }
 
