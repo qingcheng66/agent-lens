@@ -2,12 +2,13 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { lstat, readdir } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { createHash } from 'node:crypto';
+import { createZstdDecompress } from 'node:zlib';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 
 export const HOME = homedir();
-export const MAX_FILE_BYTES = 16 * 1024 * 1024; // 16 MB per jsonl
-export const MAX_LINE_BYTES = 2 * 1024 * 1024;  // 2 MB per line
+export const MAX_FILE_BYTES = Number.POSITIVE_INFINITY; // stream full jsonl without silent truncation
+export const MAX_LINE_BYTES = 16 * 1024 * 1024; // 16 MB per line safety cap
 
 export function shortHash(input) {
   return createHash('sha256').update(String(input)).digest('hex').slice(0, 14);
@@ -36,12 +37,23 @@ export async function safeReaddir(dirPath, limit = 2000) {
 
 export async function readJsonlLines(filePath, onObject, maxBytes = MAX_FILE_BYTES) {
   const st = await safeLstat(filePath);
-  if (!st || !st.isFile() || st.size === 0) return { size: 0, truncated: false };
+  if (!st || !st.isFile() || st.size === 0) return { size: 0, mtimeMs: st?.mtimeMs || 0, truncated: false };
+  const isZst = filePath.endsWith('.zst');
   let readBytes = 0;
-  let truncated = st.size > maxBytes;
-  await new Promise((resolve, reject) => {
+  let truncated = Number.isFinite(maxBytes) && !isZst && st.size > maxBytes;
+  await new Promise((resolvePromise, reject) => {
+    const rawStream = createReadStream(filePath);
+    let inputStream = rawStream;
+    if (isZst && typeof createZstdDecompress === 'function') {
+      const zst = createZstdDecompress();
+      rawStream.on('error', reject);
+      zst.on('error', reject);
+      inputStream = rawStream.pipe(zst);
+    } else {
+      rawStream.setEncoding('utf8');
+    }
     const rl = createInterface({
-      input: createReadStream(filePath, { encoding: 'utf8' }),
+      input: inputStream,
       crlfDelay: Infinity,
     });
     rl.on('line', (line) => {
@@ -50,6 +62,7 @@ export async function readJsonlLines(filePath, onObject, maxBytes = MAX_FILE_BYT
       if (readBytes > maxBytes) {
         truncated = true;
         rl.close();
+        rawStream.destroy();
         return;
       }
       if (!line.trim() || len > MAX_LINE_BYTES) return;
@@ -60,7 +73,7 @@ export async function readJsonlLines(filePath, onObject, maxBytes = MAX_FILE_BYT
         // skip malformed lines
       }
     });
-    rl.on('close', resolve);
+    rl.on('close', resolvePromise);
     rl.on('error', reject);
   }).catch(() => {});
   return { size: st.size, mtimeMs: st.mtimeMs, truncated };
@@ -70,10 +83,23 @@ export function cleanTitle(raw) {
   if (typeof raw !== 'string') return '';
   let s = raw.trim();
   if (!s) return '';
+  // Strip Codex IDE attachment preamble ("# Files mentioned by the user: ... ## My request:")
+  const myReqIdx = s.indexOf('## My request:');
+  if (myReqIdx !== -1) {
+    s = s.slice(myReqIdx + '## My request:'.length).trim();
+  }
   // Strip common XML / system wrappers
   s = s.replace(/^<USER_REQUEST>\s*/i, '').replace(/<\/USER_REQUEST>[\s\S]*$/i, '').trim();
+  s = s.replace(/<local-command-caveat>[\s\S]*?<\/local-command-caveat>/gi, '').trim();
+  s = s.replace(/<local-command-stdout>[\s\S]*?<\/local-command-stdout>/gi, '').trim();
+  s = s.replace(/<command-message>[\s\S]*?<\/command-message>/gi, '').trim();
+  s = s.replace(/<command-args>[\s\S]*?<\/command-args>/gi, '').trim();
+  s = s.replace(/<command-name>\s*([^<]+?)\s*<\/command-name>/gi, '$1 ').trim();
   s = s.replace(/^\[[^\]]{1,60}\]\s*/, '').trim();
-  if (/^(?:<environment_context|<system-reminder|<current_thread|#\s*AGENTS\.md|Caveat:|System:)/i.test(s)) {
+  if (/^(?:<environment_context|<system-reminder|<current_thread|<local-command-caveat|<local-command-stdout|<command-stdout|#\s*AGENTS\.md|Caveat:|System:|This session is being continued from a previous conversation)/i.test(s)) {
+    return '';
+  }
+  if (/^\/(?:compact|autocompact|clear|model|effort|skills|help|exit|resume|cost|status)(?:\s+\S+)?$/i.test(s)) {
     return '';
   }
   const firstLine = s.split(/\r?\n/).map((l) => l.trim()).find((l) => l.length >= 2) || '';
@@ -256,10 +282,11 @@ export function toDateMs(val) {
   return null;
 }
 
-export function extractTextFromContent(content) {
+export function extractTextFromContent(content, { includeTools = false } = {}) {
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) {
     const parts = [];
+    const toolNames = [];
     for (const item of content) {
       if (typeof item === 'string') {
         parts.push(item);
@@ -267,6 +294,8 @@ export function extractTextFromContent(content) {
         const type = String(item.type || '').toLowerCase();
         if (type === 'text' || type === 'input_text' || type === 'output_text') {
           if (typeof item.text === 'string') parts.push(item.text);
+        } else if (includeTools && (type === 'tool_use' || type === 'function_call')) {
+          if (item.name) toolNames.push(String(item.name));
         } else if (['image', 'input_image', 'image_url'].includes(type)) {
           parts.push('[图片内容已省略]');
         } else if (['audio', 'input_audio'].includes(type)) {
@@ -278,7 +307,12 @@ export function extractTextFromContent(content) {
         }
       }
     }
-    return parts.join('\n').trim();
+    const text = parts.join('\n').trim();
+    if (text) return text;
+    if (includeTools && toolNames.length > 0) {
+      return `[调用工具: ${toolNames.slice(0, 8).join(', ')}${toolNames.length > 8 ? ` 等 ${toolNames.length} 项` : ''}]`;
+    }
+    return '';
   }
   return '';
 }
